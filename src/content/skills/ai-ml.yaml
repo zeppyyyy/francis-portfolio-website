@@ -1,0 +1,9 @@
+group: "AI / ML"
+items:
+  - { name: "TensorFlow" }
+  - { name: "Keras" }
+  - { name: "PyTorch" }
+  - { name: "NumPy" }
+  - { name: "CUDA" }
+  - { name: "Claude" }
+order: 4

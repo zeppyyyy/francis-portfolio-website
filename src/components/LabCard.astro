@@ -1,0 +1,20 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+const { item, class: className = '' } = Astro.props as { item: CollectionEntry<'lab'>; class?: string };
+const { name, cover, coverAlt, repo } = item.data;
+// A project with a GitHub repository sends the click straight there, in a new tab. Otherwise it opens its own page here.
+const href = repo ?? `/lab/${item.id}`;
+---
+<li data-reveal class={className}>
+  <!-- Just a picture. It shows no text; the entry's name is the link's accessible name for screen readers.
+       The whole picture is one link to the page that shows how it was made. Square corners, by design. -->
+  <a href={href} aria-label={repo ? `${name} (opens on GitHub)` : name} target={repo ? '_blank' : undefined} rel={repo ? 'noopener' : undefined}
+    class:list={['group relative block aspect-[4/5] overflow-hidden', { 'lg:aspect-[33/20]': className.includes('col-span-2'), 'lg:aspect-auto lg:h-full': className.includes('row-span-2') }]}
+    class="rounded-none bg-surface shadow-card transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-card-hover focus-visible:-translate-y-1 focus-visible:shadow-card-hover">
+    {cover && (
+      <Image src={cover} alt={coverAlt} widths={[480, 800, 1100]} sizes="(min-width: 1024px) 440px, (min-width: 640px) 45vw, 92vw"
+        class:list={['h-full w-full object-cover transition-[scale] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]', { 'lg:absolute lg:inset-0': className.includes('row-span-2') }]} />
+    )}
+  </a>
+</li>

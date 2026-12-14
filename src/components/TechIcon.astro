@@ -1,0 +1,26 @@
+---
+// A technology's logo, found automatically from its name (simple-icons), drawn in the text color:
+// black in light mode, white in dark mode, so the whole page reads as one calm set.
+// AWS has no logo in that set, so it uses the two files in public/logos. Anything unknown gets a quiet code icon.
+import * as simple from 'simple-icons';
+import Icon from './Icon.astro';
+
+const { name, size = 22 } = Astro.props as { name: string; size?: number };
+
+// Names that differ from the icon library's: Vue -> Vue.js, HTML -> HTML5, Tailwind -> Tailwind CSS. CUDA uses NVIDIA's mark.
+const alias: Record<string, string> = { vue: 'vuedotjs', html: 'html5', tailwind: 'tailwindcss', cuda: 'nvidia' };
+const plain = name.toLowerCase().replace(/\+/g, 'plus').replace(/\./g, 'dot').replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
+const slug = alias[plain] ?? plain;
+const icon = slug ? (simple as unknown as Record<string, { path: string; title: string; hex: string }>)['si' + slug[0].toUpperCase() + slug.slice(1)] : undefined;
+const isAws = /^(aws|amazon web services)$/i.test(name.trim());
+
+const color = 'currentColor';
+---
+{icon && <svg viewBox="0 0 24 24" width={size} height={size} role="img" aria-label={icon.title} fill={color}><path d={icon.path} /></svg>}
+{!icon && isAws && (
+  <>
+    <img src="/logos/AWSLOGOBLACK.png" alt="AWS" style={`height:${size}px`} class="logo-light mono-logo w-auto" loading="lazy" />
+    <img src="/logos/AWSLOGOWHITE.png" alt="" aria-hidden="true" style={`height:${size}px`} class="logo-dark mono-logo w-auto" loading="lazy" />
+  </>
+)}
+{!icon && !isAws && <span class="text-muted"><Icon name="code-xml" size={size} /></span>}

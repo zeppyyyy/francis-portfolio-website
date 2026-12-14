@@ -1,0 +1,405 @@
+---
+// An Obsidian-style "second brain": a force-directed graph. D3 (loaded from a CDN) runs the physics; the graph fills
+// whatever box you put #graph-container in. The whole network turns very slowly so it reads as alive, and a hint
+// invites a first touch. Nodes: black dots that grow a soft ring on hover or drag. Links: faint lines. Labels: on hover.
+// The nodes and links come in as the `data` prop (see src/data/graphData.ts).
+import type { GraphData } from '../data/graphData';
+const { data } = Astro.props as { data: GraphData };
+---
+<div id="graph-container" class="graph" data-graph={JSON.stringify(data)} role="img" aria-label="An interactive graph connecting my tech stack, projects, certifications, communities, leadership and hobbies. Drag a dot to move it."></div>
+
+<style is:global>
+  /* Only the neurons are black. The page and the graph's background follow the normal theme (the ink flips to white in dark mode). */
+  .graph { --ink: 0 0 0; position: absolute; inset: 0; overflow: hidden; background: transparent; }
+  :root[data-theme="dark"] .graph { --ink: 255 255 255; }
+  .graph svg { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+  .graph .link { stroke: rgb(var(--ink) / 0.16); stroke-width: 1; transition: stroke 200ms ease-out; }
+  .graph .link.is-lit { stroke: rgb(var(--ink) / 0.55); }
+  .graph .node { fill: rgb(var(--ink)); stroke: rgb(var(--ink) / 0); stroke-width: 8px; /* the invisible outline widens the target you can hover */ cursor: grab; transition: stroke 200ms ease-out, filter 200ms ease-out; }
+  .graph.is-diving .node, .graph.is-diving .link, .graph.is-diving .label { transition: none; }
+  .graph.is-diving .node.is-hot { filter: none; stroke: none; }
+  .graph .node.has-page { cursor: pointer; } /* a dot with a page behind it: click to go there */
+  .graph .node:active { cursor: grabbing; }
+  .graph .node.is-hot { stroke: rgb(var(--ink) / 0.35); stroke-width: 5; filter: drop-shadow(0 0 7px rgb(var(--ink) / 0.45)); }
+  .graph .label { fill: var(--text); font: 500 13px/1 var(--font-sans, system-ui, sans-serif); letter-spacing: 0.01em; opacity: 0; pointer-events: none; paint-order: stroke; stroke: var(--bg); stroke-width: 3.5px; stroke-linejoin: round; transition: opacity 180ms ease-out; }
+  .graph .label.is-hot { opacity: 1; }
+
+  /* The invitation: a soft ring pulsing around the centre dot, and a line of text. Both go away at the first touch. */
+  .graph .pulse { fill: none; stroke: rgb(var(--ink) / 0.5); stroke-width: 1.25; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: graph-pulse 2.6s ease-out infinite; }
+  .graph .pulse.p2 { animation-delay: 1.3s; }
+  @keyframes graph-pulse { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(4.2); opacity: 0; } }
+  /* Just words, no box: a quiet line of text beside the centre dot. It follows that dot and goes at the first touch. */
+  .graph-hint { position: absolute; left: 0; top: 0; translate: 0 -50%; white-space: nowrap; font-size: var(--text-small); letter-spacing: 0.01em; color: var(--muted); text-shadow: 0 0 10px var(--bg), 0 0 4px var(--bg); pointer-events: none; opacity: 0; animation: graph-hint-in 900ms ease-out 1200ms forwards; transition: opacity 400ms ease-out; }
+  @keyframes graph-hint-in { to { opacity: 1; } }
+  .graph-hint.is-gone { animation: none; opacity: 0; }
+  /* The card a dot opens after a short hover. */
+  .graph-pop { position: absolute; z-index: 5; display: block; width: min(13.25rem, calc(100% - 1rem)); padding: 0.7rem 0.8rem 0.75rem; border-radius: 12px; border: 1px solid var(--divider); background: var(--raised); color: var(--text); text-decoration: none; box-shadow: var(--sh-card-hover); opacity: 0; scale: 0.9; transform-origin: var(--ox, 0) var(--oy, 50%); pointer-events: none; transition: opacity 180ms ease-out, scale 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .graph-pop.is-open { opacity: 1; scale: 1; }
+  .graph-pop .pop-photo { display: block; margin: -0.7rem -0.8rem 0.65rem; height: 4.25rem; overflow: hidden; border-radius: 11px 11px 0 0; background: var(--surface); }
+  .graph-pop .pop-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .graph-pop .pop-photo.is-logo { background: #000; }
+  .graph-pop .pop-photo.is-logo img { object-fit: contain; padding: 1.1rem; }
+  .graph-pop .pop-mark { display: flex; align-items: center; justify-content: center; margin: -0.7rem -0.8rem 0.65rem; height: 3.5rem; border-radius: 11px 11px 0 0; background: var(--surface); color: var(--text); }
+  .graph-pop .pop-mark svg { height: 1.5rem; width: 1.5rem; }
+  .graph-pop .pop-mark img { height: 1.35rem; width: auto; max-width: 70%; object-fit: contain; }
+  .graph-pop .pop-eyebrow { display: block; font-size: 0.6875rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .graph-pop .pop-title { display: block; margin-top: 0.2rem; font-size: var(--text-body); font-weight: 600; letter-spacing: -0.012em; line-height: 1.2; }
+  .graph-pop .pop-blurb { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.3rem; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { .graph-pop { transition: opacity 120ms; scale: 1; } }
+  @media (prefers-reduced-motion: reduce) { .graph .link, .graph .node, .graph .label { transition: none; } .graph .pulse { animation: none; } .graph-hint { animation: none; opacity: 1; } .graph .pulse { opacity: 0.4; } }
+</style>
+
+<script>
+  import { navigate } from 'astro:transitions/client';
+
+  const D3_URL = 'https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js';
+  let d3Ready: Promise<any> | null = null;
+  const loadD3 = () => (d3Ready ??= new Promise((resolve, reject) => {
+    if ((window as any).d3) return resolve((window as any).d3);
+    const s = document.createElement('script');
+    s.src = D3_URL;
+    s.onload = () => resolve((window as any).d3);
+    s.onerror = () => { d3Ready = null; reject(new Error('Could not load D3')); };
+    document.head.appendChild(s);
+  }));
+
+  const SWAY = 30, TILT = 43; // seconds for the network to sway left and right, and to nod up and down
+
+  let teardown: (() => void) | null = null;
+
+  async function start() {
+    teardown?.();
+    teardown = null;
+    const container = document.getElementById('graph-container');
+    if (!container) return;
+    let graph: { nodes: { id: string; href?: string; section?: string; blurb?: string; photo?: string; photoBg?: string; logo?: string; logoDark?: string; logoPath?: string }[]; links: { source: string; target: string }[] };
+    try { graph = JSON.parse(container.dataset.graph ?? ''); } catch { return; }
+    let d3: any;
+    try { d3 = await loadD3(); } catch { return; }
+    if (!container.isConnected) return; // the page changed while D3 was loading
+
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // phase: where each dot is in its slow drift. zu: how far forward or back it sits (the centre dot is at 0). grow: its eased hover size.
+    const data: any[] = graph.nodes.map((n, i) => ({ ...n, phase: i * 2.399, zu: n.id === 'Brain' ? 0 : ((i * 2654435761) % 1000) / 500 - 1, grow: 0, s: 1, depth: 0.5 }));
+    const edges = graph.links.map((l) => ({ ...l }));
+    const degree: Record<string, number> = {};
+    edges.forEach((e) => { degree[e.source] = (degree[e.source] ?? 0) + 1; degree[e.target] = (degree[e.target] ?? 0) + 1; });
+    // Everything scales with the size of the page, so the neurons stay large on a big screen and still fit on a phone.
+    const scale = () => Math.max(0.62, Math.min(1.0, reach() / 380));
+    const radius = (d: any) => (3.8 + Math.min(degree[d.id] ?? 1, 14) * 0.72) * scale(); // big enough to read as neurons
+
+    let w = container.clientWidth, h = container.clientHeight;
+    // The network is laid out in a circle, so turning it never pushes a dot past the edge of the box.
+    const reach = () => Math.min(w, h) * 0.36; // the network takes about 70% of the page's shorter side, centred
+    // The network is a small cloud of dots in 3D that swings left and right and nods up and down, never turning the same way for long. It is drawn flat,
+    // with nearer dots larger and darker and farther ones smaller and fainter. clock only runs while nothing is held, so holding a dot stills it.
+    let clock = 0, spin = 1, yaw = 0, pitch = 0;
+
+    const svg = d3.select(container).append('svg').attr('viewBox', [0, 0, w, h]).attr('aria-hidden', 'true');
+    const link = svg.append('g').selectAll('line').data(edges).join('line').attr('class', 'link');
+    const pulses = svg.append('g').selectAll('circle').data([0, 1]).join('circle').attr('class', (i: number) => 'pulse' + (i ? ' p2' : ''));
+    const node = svg.append('g').selectAll('circle').data(data).join('circle').attr('class', 'node').attr('r', radius);
+    const label = svg.append('g').selectAll('text').data(data).join('text').attr('class', 'label').attr('dy', '0.32em').text((d: any) => d.id);
+    const core = data.find((d) => d.id === 'Brain') ?? data[0];
+
+    // Turn each dot's place in the layout (x, y, and its fixed depth) into where it is drawn: turn it by yaw and pitch, then apply perspective.
+    // Text always stays upright because only the dots move.
+    const depthOf = (d: any) => d.zu * reach() * 0.5;
+    const show = (d: any) => {
+      const z = depthOf(d), x = d.x - w / 2, y = d.y - h / 2, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp, f = reach() * 4, k = f / (f - z2);
+      d.rx = w / 2 + x1 * k; d.ry = h / 2 + y2 * k; d.s = k; d.depth = Math.max(0, Math.min(1, (z2 / (reach() * 0.75) + 1) / 2));
+    };
+    const unshow = (rx: number, ry: number, d: any) => { // the other way, for dragging: where in the layout is this screen point, at this dot's depth?
+      const z = depthOf(d), cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), f = reach() * 4;
+      let k = d.s || 1, x = 0, y = 0;
+      for (let i = 0; i < 5; i++) {
+        const xp = (rx - w / 2) / k, yp = (ry - h / 2) / k;
+        x = (xp - z * sy) / cy;
+        const z1 = -x * sy + z * cy;
+        y = (yp + z1 * sp) / cp;
+        k = f / (f - (y * sp + z1 * cp));
+      }
+      return [w / 2 + x, h / 2 + y];
+    };
+
+    // A slow, small wander on top of the turn.
+    const drift = () => {
+      const t = performance.now() / 1000;
+      data.forEach((d) => { d.vx += Math.cos(t * 0.5 + d.phase) * 0.014; d.vy += Math.sin(t * 0.43 + d.phase * 1.3) * 0.014; });
+    };
+    // Keep every dot inside the circle.
+    const keepInside = () => data.forEach((d) => {
+      const lim = reach() - radius(d), dx = d.x - w / 2, dy = d.y - h / 2, dist = Math.hypot(dx, dy);
+      if (dist > lim) { d.x = w / 2 + (dx / dist) * lim; d.y = h / 2 + (dy / dist) * lim; }
+    });
+
+    // ---- Physics: repulsion, links, collision, and a gentle pull to the middle. ----
+    const sim = d3.forceSimulation(data)
+      .force('link', d3.forceLink(edges).id((d: any) => d.id).distance(() => 62 * scale()).strength(0.5))
+      .force('charge', d3.forceManyBody().strength(() => -210 * scale() * scale()).distanceMax(520))
+      .force('collide', d3.forceCollide().radius((d: any) => radius(d) + 7 * scale()))
+      .force('x', d3.forceX(w / 2).strength(0.035))
+      .force('y', d3.forceY(h / 2).strength(0.035))
+      .force('center', d3.forceCenter(w / 2, h / 2))
+      .force('drift', drift)
+      .alphaTarget(reduced ? 0 : 0.04) // never fully cools, so it keeps moving a little
+      .on('tick', tick);
+
+    let last = performance.now();
+    function tick() {
+      const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (!reduced) {
+        spin = hot.size ? 0 : spin + (1 - spin) * Math.min(1, dt * 2); // stops at once when a dot is touched, and eases back into motion afterwards
+        clock += spin * dt;
+        yaw = 0.62 * Math.sin((clock * Math.PI * 2) / SWAY); pitch = 0.24 * Math.sin((clock * Math.PI * 2) / TILT + 1.1);
+      }
+      draw();
+    }
+    function draw() {
+      keepInside();
+      data.forEach(show);
+      link.attr('x1', (d: any) => d.source.rx).attr('y1', (d: any) => d.source.ry).attr('x2', (d: any) => d.target.rx).attr('y2', (d: any) => d.target.ry);
+      data.forEach((d) => { const target = hot.has(d) ? 3 : 0; d.grow = reduced ? target : d.grow + (target - d.grow) * 0.25; });
+      link.attr('opacity', (l: any) => (0.3 + 0.7 * ((l.source.depth + l.target.depth) / 2)).toFixed(2));
+      node.attr('cx', (d: any) => d.rx).attr('cy', (d: any) => d.ry).attr('r', (d: any) => (radius(d) + d.grow) * d.s).attr('opacity', (d: any) => (0.35 + 0.65 * d.depth).toFixed(2));
+      hint.style.transform = `translate(${core.rx + radius(core) + 16}px, ${core.ry}px)`; // beside the centre dot
+      pulses.attr('cx', core.rx).attr('cy', core.ry).attr('r', radius(core) + 2);
+      place();
+      // A label opens to the right of its dot, or to the left near the right edge.
+      label.attr('x', (d: any) => (d.rx > w - 130 ? d.rx - radius(d) - 8 : d.rx + radius(d) + 8)).attr('y', (d: any) => d.ry)
+        .attr('text-anchor', (d: any) => (d.rx > w - 130 ? 'end' : 'start'));
+    }
+
+    // ---- The invitation, until the first touch. ----
+    const hint = document.createElement('div');
+    hint.className = 'graph-hint';
+    hint.textContent = 'Drag a dot to explore';
+    container.appendChild(hint);
+    let invited = true;
+    const dismiss = () => {
+      if (!invited) return;
+      invited = false;
+      hint.classList.add('is-gone');
+      pulses.remove();
+      setTimeout(() => hint.remove(), 500);
+    };
+
+    // ---- Hover and drag: the dot grows, gets a soft ring, and its name fades in. ----
+    const hot = new Set<any>();
+    const light = () => {
+      node.classed('is-hot', (d: any) => hot.has(d));
+      label.classed('is-hot', (d: any) => hot.has(d));
+      link.classed('is-lit', (l: any) => hot.has(l.source) || hot.has(l.target));
+    };
+    // A dot stays lit while the pointer is on it, while it is dragged, and while its card is open.
+    // While it is lit it also holds still, so a small dot cannot drift out from under the pointer.
+    const release = (d: any) => { if (!d.over && !d.dragging && popNode !== d) { hot.delete(d); d.fx = null; d.fy = null; } light(); };
+
+    // ---- Rest on a dot that lives on the site for a moment, and a small card opens from it. ----
+    const DWELL = 800;
+    const card = document.createElement('div');
+    card.className = 'graph-pop';
+    container.appendChild(card);
+    let dwellTimer = 0, hideTimer = 0, popNode: any = null;
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    const part = (cls: string, text: string) => { const el = document.createElement('span'); el.className = cls; el.textContent = text; return el; };
+
+    // The picture at the top of the card: a photo fills it, a logo sits on a quiet tile.
+    const media = (d: any) => {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      if (d.photo) {
+        const box = document.createElement('span'); box.className = 'pop-photo' + (/project_logos.*white/i.test(d.photo) ? ' is-logo' : '');
+        if (d.photoBg && /^#[0-9a-f]{3,8}$/i.test(d.photoBg)) box.style.background = d.photoBg;
+        const img = document.createElement('img'); img.src = d.photo; img.alt = ''; img.decoding = 'async'; box.appendChild(img);
+        return box;
+      }
+      if (d.logoPath || d.logo) {
+        const box = document.createElement('span'); box.className = 'pop-mark';
+        if (d.logoPath) {
+          const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+          svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('fill', 'currentColor');
+          path.setAttribute('d', d.logoPath); svg.appendChild(path); box.appendChild(svg);
+        } else { const img = document.createElement('img'); img.src = (dark && d.logoDark) || d.logo; img.alt = ''; box.appendChild(img); }
+        return box;
+      }
+      return null;
+    };
+    // Where the card sits relative to its dot, chosen when it opens. It always stays right next to the dot: of the spots around it, it
+    // takes the one that covers the fewest other dots, and never the page's name or the dot itself. In the crowded middle it may
+    // still cover a neighbour or two.
+    let popOff = [0, 0];
+    const fit = (x: number, y: number, W: number, H: number) => [clamp(x, 8, Math.max(8, w - W - 8)), clamp(y, 8, Math.max(8, h - H - 8))];
+    function choose(d: any) {
+      const W = card.offsetWidth, H = card.offsetHeight, g = radius(d) + 10;
+      const box = container!.getBoundingClientRect(), nm = document.querySelector('.intro')?.getBoundingClientRect();
+      const keepClear = nm ? { l: nm.left - box.left - 14, r: nm.right - box.left + 14, t: nm.top - box.top - 10, b: nm.bottom - box.top + 10 } : null; // the name
+      let best = [g, -H / 2], bestScore = Infinity;
+      for (let k = 0; k < 8; k++) {
+        const ux = Math.cos((k * Math.PI) / 4), uy = Math.sin((k * Math.PI) / 4);
+        for (const D of [g, g + 14, g + 34]) {
+          const ox = ux > 0.3 ? ux * D : ux < -0.3 ? ux * D - W : -W / 2, oy = uy > 0.3 ? uy * D : uy < -0.3 ? uy * D - H : -H / 2;
+          const [x, y] = fit(d.rx + ox, d.ry + oy, W, H);
+          let score = (Math.abs(x - (d.rx + ox)) + Math.abs(y - (d.ry + oy))) / 25 + D / 60; // pushed against an edge costs; so does distance
+          if (keepClear && x < keepClear.r && x + W > keepClear.l && y < keepClear.b && y + H > keepClear.t) score += 500;
+          for (const o of data) {
+            const pad = radius(o) + 6;
+            if (o.rx > x - pad && o.rx < x + W + pad && o.ry > y - pad && o.ry < y + H + pad) score += o === d ? 100 : 10;
+          }
+          if (score < bestScore) { bestScore = score; best = [x - d.rx, y - d.ry]; }
+        }
+      }
+      popOff = best;
+    }
+    function place() { // follows its dot; it grows out of the dot
+      if (!popNode) return;
+      const d = popNode, W = card.offsetWidth, H = card.offsetHeight, [x, y] = fit(d.rx + popOff[0], d.ry + popOff[1], W, H);
+      card.style.left = x + 'px'; card.style.top = y + 'px';
+      card.style.setProperty('--ox', clamp(d.rx - x, 0, W) + 'px'); card.style.setProperty('--oy', clamp(d.ry - y, 0, H) + 'px');
+    }
+    const stopDwell = () => clearTimeout(dwellTimer);
+    function openCard(d: any) {
+      stopDwell(); clearTimeout(hideTimer);
+      if (popNode && popNode !== d) { const old = popNode; popNode = null; release(old); }
+      popNode = d; hot.add(d); light();
+      const pic = media(d);
+      card.replaceChildren(...(pic ? [pic] : []), part('pop-eyebrow', d.section ?? ''), part('pop-title', d.id), ...(d.blurb ? [part('pop-blurb', d.blurb)] : []));
+      card.classList.add('is-open');
+      choose(d); place(); dismiss();
+      prepare(d);
+    }
+    function closeCard() {
+      const d = popNode; popNode = null; card.classList.remove('is-open');
+      discard();
+      if (d) release(d);
+    }
+    const scheduleHide = () => { clearTimeout(hideTimer); hideTimer = window.setTimeout(closeCard, 60); };
+    const startDwell = (d: any) => {
+      stopDwell();
+      if (!d.href || popNode === d) return;
+      dwellTimer = window.setTimeout(() => openCard(d), DWELL);
+    };
+    // The page a dot leads to is loaded in a hidden frame as soon as its card opens, so by the time you click, it is ready. The frame sits
+    // inside a "veil" that covers only the page area (never the sidebar or the mobile top bar), shifted so the page lines up exactly with the real one.
+    let prep: { d: any; veil: HTMLElement; loaded: Promise<void> } | null = null;
+    const region = () => {
+      const page = (document.getElementById('main') ?? container!).getBoundingClientRect();
+      const pl = Math.max(page.left, 0), pt = Math.max(page.top, 0);
+      return { pl, pt, pw: Math.min(page.right, innerWidth) - pl, ph: Math.min(page.bottom, innerHeight) - pt };
+    };
+    function discard() { if (prep) { prep.veil.remove(); prep = null; } }
+    function prepare(d: any) {
+      if (reduced || !d.href || !d.href.startsWith('/') || prep?.d === d) return;
+      discard();
+      const veil = document.createElement('div');
+      veil.className = 'dive-veil';
+      veil.style.cssText = 'position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden;background:#0d0d0d;visibility:hidden;clip-path:circle(0px at 0px 0px)';
+      const frame = document.createElement('iframe');
+      frame.src = d.href; frame.tabIndex = -1; frame.setAttribute('aria-hidden', 'true'); // left to scroll like a real page, so it has a scrollbar exactly when the real page will
+      frame.style.cssText = 'position:absolute;left:0;top:0;width:' + innerWidth + 'px;height:' + innerHeight + 'px;border:0;background:#0d0d0d;pointer-events:none';
+      const loaded = new Promise<void>((res) => frame.addEventListener('load', () => res(), { once: true }));
+      veil.appendChild(frame);
+      document.body.appendChild(veil);
+      prep = { d, veil, loaded };
+    }
+
+    // Clicking a dot that has a page behind it: the dot opens like a window onto that page. A circle that starts exactly as big as the dot grows
+    // from it, and the real page shows inside it. The pages are black, like the dot, so the dot stays black the whole way, and by the time the
+    // circle fills the page area the screen already looks like the page. Reduced motion goes straight there, a link that leaves the site opens
+    // in a new tab, and a click with a modifier key (Ctrl, Cmd, Shift) is left to the browser's usual meaning.
+    let diving = false;
+    async function goTo(d: any, e: MouseEvent) {
+      const href: string = d.href;
+      if (diving || !href || e.button !== 0) return;
+      if (!href.startsWith('/')) { window.open(href, '_blank', 'noopener'); return; }
+      if (e.metaKey || e.ctrlKey) { window.open(href, '_blank'); return; }
+      const mine = prep && prep.d === d ? prep : null; prep = null; // take the ready page before closing the card
+      closeCard(); stopDwell();
+      if (reduced || e.shiftKey || e.altKey) { mine?.veil.remove(); navigate(href); return; }
+      diving = true;
+      document.dispatchEvent(new CustomEvent('sidebar:preview', { detail: href })); // the sidebar's matching item lights up now
+      hint.remove(); container!.style.pointerEvents = 'none';
+      let veil = mine?.veil, loaded = mine?.loaded;
+      if (!veil) { // clicked before the card ever opened: load it now
+        prepare(d); veil = prep!.veil; loaded = prep!.loaded; prep = null;
+      }
+      await Promise.race([loaded!, new Promise((res) => setTimeout(res, 700))]); // start once the page is ready (or after a moment, whichever is first)
+
+      // Free the browser for the animation: the layout stops moving, the corner waves stop drawing, and nothing eases or glows.
+      sim.stop(); container!.classList.add('is-diving'); document.documentElement.setAttribute('data-astro-diving', '');
+      container!.style.transformOrigin = d.rx + 'px ' + d.ry + 'px'; container!.style.willChange = 'transform';
+
+      // The dot, exactly as it is drawn at this instant: where it is on screen and how big it is. Read only now, after everything has stopped,
+      // and the window is not shown until this moment, so there is never a second circle sitting beside or over the dot.
+      const box = container!.getBoundingClientRect(), x = box.left + d.rx, y = box.top + d.ry;
+      const dotEl = node.filter((n: any) => n === d).node() as SVGCircleElement;
+      const r0 = parseFloat(dotEl.getAttribute('r') ?? '') || radius(d) * d.s;
+      const reachPx = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 6;
+      veil.style.clipPath = 'circle(' + r0 + 'px at ' + x + 'px ' + y + 'px)'; veil.style.visibility = 'visible'; veil.style.willChange = 'clip-path';
+
+      // One motion drives both. The whole network is scaled up around the dot, and the window is a circle with exactly the dot's own edge at every
+      // moment, so it is the dot itself that grows and the page shows inside it. Nothing new appears: the circle starts as the dot and stays the dot.
+      // It keeps growing until it fills the whole screen, the sidebar included, and the page inside it has its own sidebar.
+      const total = Math.log(reachPx / r0), DURATION = 1300;
+      const smooth = (t: number) => t * t * (3 - 2 * t);
+      const t0 = performance.now();
+      await new Promise<void>((resolve) => {
+        const step = (now: number) => {
+          const t = Math.min((now - t0) / DURATION, 1), k = Math.exp(total * smooth(t)); // grows at an even pace, like a steady push forward
+          container!.style.transform = 'scale(' + k + ')';
+          veil!.style.clipPath = 'circle(' + (r0 * k + 0.5) + 'px at ' + x + 'px ' + y + 'px)';
+          if (t < 1) requestAnimationFrame(step); else resolve();
+        };
+        requestAnimationFrame(step);
+      });
+
+      // The hand-over: the window (with the page in it) is moved out of this page so it survives the page change, and stays on top while
+      // the real page loads and settles. Then it fades away, so the page seems to simply be there, with no flash and no second fade.
+      const done = () => { veil!.remove(); document.documentElement.removeAttribute('data-astro-diving'); };
+      // The new page is already in place under the window, so it must not "enter" again: its fade-and-rise entrance is switched off for this
+      // arrival, and the window only fades once the fonts are in and the page has painted, so nothing shifts or pops behind it.
+      document.addEventListener('astro:after-swap', () => document.documentElement.classList.add('dive-arrival'), { once: true });
+      document.addEventListener('astro:page-load', () => {
+        const settled = Promise.all([document.fonts.ready, new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))]);
+        settled.then(() => setTimeout(() => veil!.animate({ opacity: [1, 0] }, { duration: 450, easing: 'ease-out', fill: 'forwards' }).finished.then(done, done), 160));
+      }, { once: true });
+      setTimeout(done, 9000); // never leave it behind
+      document.documentElement.appendChild(veil);
+      try { await navigate(href); } catch { window.location.href = href; }
+    }
+
+    let lastType = 'mouse', tapShown: any = null; // tapShown: the dot whose card a finger has already opened
+    node.classed('has-page', (d: any) => !!d.href);
+    node.on('pointerdown', (e: PointerEvent) => { lastType = e.pointerType; });
+
+    node.on('pointerenter', (_: any, d: any) => { d.over = true; d.fx = d.x; d.fy = d.y; hot.add(d); light(); if (popNode === d) clearTimeout(hideTimer); startDwell(d); })
+      .on('pointerleave', (_: any, d: any) => { d.over = false; stopDwell(); if (popNode === d) scheduleHide(); else release(d); })
+      .on('click', (e: MouseEvent, d: any) => { if (!d.href) return; if (lastType === 'touch' && tapShown !== d) { tapShown = d; openCard(d); } else goTo(d, e); }); // a drag does not count as a click
+
+    // The drag works in on-screen coordinates, starting from where the dot is drawn, so a click never moves it.
+    node.call(d3.drag().container(svg.node()).subject((_: any, d: any) => ({ x: d.rx, y: d.ry }))
+      .on('start', (e: any, d: any) => { dismiss(); stopDwell(); closeCard(); d.dragging = true; hot.add(d); light(); if (!e.active) sim.alphaTarget(0.3).restart(); [d.fx, d.fy] = unshow(e.x, e.y, d); })
+      .on('drag', (e: any, d: any) => { [d.fx, d.fy] = unshow(e.x, e.y, d); })
+      .on('end', (e: any, d: any) => { d.dragging = false; if (!e.active) sim.alphaTarget(reduced ? 0 : 0.04); d.fx = null; d.fy = null; release(d); }));
+    container.addEventListener('pointerdown', (e: Event) => { dismiss(); const t = e.target as Element; if (!t.closest('.graph-pop') && !t.closest('.node')) { closeCard(); tapShown = null; } });
+
+    if (reduced) { sim.stop(); for (let i = 0; i < 300; i++) sim.tick(); draw(); }
+
+    // ---- Keep it sized to its container on any screen. ----
+    const ro = new ResizeObserver(() => {
+      const nw = container.clientWidth, nh = container.clientHeight;
+      if (!nw || !nh || (nw === w && nh === h)) return;
+      w = nw; h = nh;
+      svg.attr('viewBox', [0, 0, w, h]);
+      sim.force('x', d3.forceX(w / 2).strength(0.04)).force('y', d3.forceY(h / 2).strength(0.04)).force('center', d3.forceCenter(w / 2, h / 2));
+      if (!reduced) sim.alpha(0.3).restart(); else { for (let i = 0; i < 100; i++) sim.tick(); draw(); }
+    });
+    ro.observe(container);
+
+    teardown = () => { discard(); ro.disconnect(); sim.stop(); svg.remove(); hint.remove(); card.remove(); clearTimeout(dwellTimer); clearTimeout(hideTimer); };
+  }
+
+  document.addEventListener('astro:page-load', start);
+  document.addEventListener('astro:before-swap', () => { teardown?.(); teardown = null; });
+</script>

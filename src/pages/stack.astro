@@ -1,0 +1,113 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import PageHeader from '../components/PageHeader.astro';
+import TechIcon from '../components/TechIcon.astro';
+import { noteFor } from '../data/techNotes';
+
+const groups = (await getCollection('skills')).sort((a, b) => a.data.order - b.data.order);
+const id = (g: string) => 'stack-' + g.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const projects = new Map((await getCollection('projects')).map((p) => [p.id, p.data.title]));
+---
+<Base title="Stack" description="The languages, frameworks, and tools I work with.">
+  <div class="container-page pt-12 md:pt-16 pb-24">
+    <PageHeader title="Stack" line="Languages, frameworks, and tools I work with. Select one for the detail." />
+
+    <div class="mt-10 space-y-14" data-stack>
+      {groups.map((g) => (
+        <section id={id(g.data.group)} aria-label={g.data.group} class="scroll-mt-20" data-reveal data-group>
+          <h2 class="mb-6 text-small font-normal uppercase tracking-widest text-muted">{g.data.group}</h2>
+          <ul class="flex flex-wrap gap-3">
+            {g.data.items.map((t) => {
+              const todo = t.name.trim().toUpperCase() === 'TODO';
+              const info = {
+                name: t.name,
+                what: noteFor(t.name) ?? null,                 // what the technology is
+                use: t.note ?? null,                           // how it is used: your own words, from the admin
+                learning: t.status === 'learning',
+                projects: t.projects.filter((p) => projects.has(p)).map((p) => ({ slug: p, title: projects.get(p)! })),
+              };
+              const hasMore = !todo && (info.what || info.use || info.projects.length > 0);
+              return (
+                <li>
+                  <button type="button" disabled={!hasMore} aria-pressed="false" data-info={JSON.stringify(info)}
+                    class="tech flex items-center gap-2.5 rounded-[var(--radius-ui)] border border-divider bg-card py-2.5 pl-3 pr-4 text-left text-text shadow-card transition-[transform,box-shadow,border-color] duration-200 ease-out enabled:hover:-translate-y-0.5 enabled:hover:shadow-card-hover disabled:cursor-default">
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center"><TechIcon name={t.name} size={22} /></span>
+                    <span class:list={['block text-small font-medium leading-snug', todo && 'todo']}>{t.name}</span>
+                    {info.learning && <span class="text-caption text-muted">learning</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <!-- Detail for the selected technology in this group. -->
+          <div class="tech-panel mt-5 hidden max-w-[var(--container-prose)]" aria-live="polite"></div>
+        </section>
+      ))}
+    </div>
+  </div>
+</Base>
+
+<style is:global>
+  .tech[aria-pressed='true'] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+  .tech-panel { padding: 1.25rem 1.5rem; border: 1px solid var(--divider); border-radius: var(--radius-ui); background: var(--surface); }
+  .tech-panel[data-open] { display: block; animation: tech-in 220ms ease-out; }
+  .tech-panel h3 { font-size: var(--text-h3); font-weight: 600; line-height: 1.3; }
+  .tech-panel p { margin-top: 0.4rem; }
+  .tech-panel .label { display: block; margin-top: 0.9rem; font-size: var(--text-caption); color: var(--muted); }
+  .tech-panel p.label + p, .tech-panel .label + p { margin-top: 0.15rem; }
+  @keyframes tech-in { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { .tech-panel[data-open] { animation: none; } }
+</style>
+
+<script>
+  // Select a technology to read about it. One detail panel per group; selecting again (or Escape) closes it.
+  function setup() {
+    const root = document.querySelector<HTMLElement>('[data-stack]');
+    if (!root || root.dataset.bound) return;
+    root.dataset.bound = '1';
+    type Info = { name: string; what: string | null; use: string | null; learning: boolean; projects: { slug: string; title: string }[] };
+
+    function close(group: HTMLElement) {
+      group.querySelectorAll('.tech[aria-pressed="true"]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      const panel = group.querySelector<HTMLElement>('.tech-panel')!;
+      panel.removeAttribute('data-open'); panel.replaceChildren();
+    }
+    function open(btn: HTMLButtonElement) {
+      const group = btn.closest<HTMLElement>('[data-group]')!;
+      const info: Info = JSON.parse(btn.dataset.info!);
+      // Only one panel open on the page at a time.
+      root!.querySelectorAll<HTMLElement>('[data-group]').forEach((g) => g !== group && close(g));
+      close(group);
+      btn.setAttribute('aria-pressed', 'true');
+      const panel = group.querySelector<HTMLElement>('.tech-panel')!;
+      const add = (tag: string, text: string, cls?: string) => { const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; panel.append(el); return el; };
+      add('h3', info.name + (info.learning ? ' (learning)' : ''));
+      if (info.use) { add('span', 'How I use it', 'label'); add('p', info.use); }
+      if (info.what) { add('span', 'What it is', 'label'); add('p', info.what); }
+      if (info.projects.length) {
+        add('span', 'Used in', 'label');
+        const p = document.createElement('p');
+        info.projects.forEach((pr, i) => {
+          const a = document.createElement('a'); a.href = `/work/${pr.slug}`; a.className = 'link'; a.textContent = pr.title;
+          p.append(a); if (i < info.projects.length - 1) p.append(', ');
+        });
+        panel.append(p);
+      }
+      panel.setAttribute('data-open', '');
+    }
+
+    root.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.tech');
+      if (!btn || btn.disabled) return;
+      if (btn.getAttribute('aria-pressed') === 'true') close(btn.closest<HTMLElement>('[data-group]')!); else open(btn);
+    });
+    root.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const group = (e.target as HTMLElement).closest<HTMLElement>('[data-group]');
+      if (group) close(group);
+    });
+  }
+  setup();
+  document.addEventListener('astro:page-load', setup);
+</script>

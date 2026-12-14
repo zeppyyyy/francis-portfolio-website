@@ -1,0 +1,20 @@
+---
+name: "Goo filter sandbox"
+why: "The SVG trick behind this site's liquid sidebar, with sliders to feel how it works."
+status: Experimental
+experiment: goo
+order: 1
+placeholder: false
+---
+
+## Why I built this
+
+The sidebar on this site moves a stretching drop of liquid between items. That effect is a single SVG filter, and it is easier to understand by playing with it than by reading about it.
+
+## How it works
+
+Shapes are drawn as plain circles, then the whole group is blurred. A second step sharpens the blur's transparency: anything above a cutoff becomes solid, anything below disappears. Where two blurred circles overlap, their combined transparency passes the cutoff even in the gap between them, so they appear to fuse.
+
+## What to try
+
+Drag two circles together and apart and watch the neck form and snap. Lower the threshold for fatter, stickier liquid, raise it for thin strands. Raise the blur to round everything off, or drop it to zero to see the plain circles.

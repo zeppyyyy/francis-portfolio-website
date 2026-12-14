@@ -1,0 +1,313 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource/instrument-serif";
+
+/* Design tokens: defined once here, consumed as Tailwind utilities and CSS variables. */
+:root {
+  --raised: #ffffff;
+  --sh-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.06);
+  --sh-card-hover: 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.1);
+  --card: #ffffff;
+  --card-tile: #f5f5f7;
+  --bg: #ffffff;
+  --surface: #f5f5f7;
+  --text: #1d1d1f;
+  --muted: #6e6e73;
+  --divider: #d2d2d7;
+  --accent: #0066cc;
+  --accent-contrast: #ffffff;
+}
+:root[data-theme="dark"] {
+  --raised: #262626;
+  --sh-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 4px 14px rgb(0 0 0 / 0.4);
+  --sh-card-hover: 0 2px 4px rgb(0 0 0 / 0.5), 0 10px 28px rgb(0 0 0 / 0.55);
+  --card: #1a1a1a;
+  --card-tile: #262626;
+  --bg: #0d0d0d;
+  --surface: #1a1a1a;
+  --text: #f5f5f7;
+  --muted: #a1a1a6;
+  --divider: #38383a;
+  --accent: #2997ff;
+  --accent-contrast: #000000;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --raised: #262626;
+    --sh-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 4px 14px rgb(0 0 0 / 0.4);
+    --sh-card-hover: 0 2px 4px rgb(0 0 0 / 0.5), 0 10px 28px rgb(0 0 0 / 0.55);
+    --card: #1a1a1a;
+    --card-tile: #262626;
+    --bg: #0d0d0d;
+    --surface: #1a1a1a;
+    --text: #f5f5f7;
+    --muted: #a1a1a6;
+    --divider: #38383a;
+    --accent: #2997ff;
+    --accent-contrast: #000000;
+  }
+}
+
+@theme {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --shadow-card: var(--sh-card);
+  --shadow-card-hover: var(--sh-card-hover);
+  --color-card: var(--card);
+  --color-card-tile: var(--card-tile);
+  --color-raised: var(--raised);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-divider: var(--divider);
+  --color-accent: var(--accent);
+  --color-accent-contrast: var(--accent-contrast);
+
+  --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-caption: 0.75rem;
+  --text-small: 0.875rem;
+  --text-body: 1rem;
+  --text-h3: 1.1875rem;
+  --text-h2: 1.5rem;
+  --text-h1: clamp(2.25rem, 5vw, 3.25rem);
+  --text-display: clamp(2.75rem, 7vw, 4.5rem);
+
+  --radius-ui: 14px;
+  --spacing-section: 4rem;
+  --spacing-section-lg: 6rem;
+  --container-page: 960px;
+  --container-prose: 620px;
+}
+
+html { color-scheme: light dark; -webkit-text-size-adjust: 100%; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+/* Shared building blocks */
+.container-page { max-width: var(--container-page); margin-inline: auto; padding-inline: 1.5rem; }
+.prose-width { max-width: var(--container-prose); }
+.section { padding-block: var(--spacing-section); }
+@media (min-width: 768px) { .section { padding-block: var(--spacing-section-lg); } }
+.link { color: var(--accent); text-decoration: none; }
+.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.btn-primary {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.25rem;
+  background: var(--accent); color: var(--accent-contrast); border-radius: 999px;
+  font-weight: 500; text-decoration: none; transition: opacity 150ms ease-out;
+}
+.btn-primary:hover { opacity: 0.88; }
+.todo { color: var(--muted); font-style: italic; }
+
+/* Scroll reveal: fade + 8px rise, once. Only applied when JS adds .js-reveal. */
+.js-reveal [data-reveal] { opacity: 0; transform: translateY(8px); transition: opacity 350ms ease-out, transform 350ms ease-out; }
+.js-reveal [data-reveal].is-visible { opacity: 1; transform: none; }
+
+/* Theme switch: circular reveal from the toggle button (clip-path is animated in the Header script). */
+.theme-vt::view-transition-old(root), .theme-vt::view-transition-new(root) { animation: none !important; mix-blend-mode: normal; }
+.theme-vt::view-transition-new(root) { z-index: 2; }
+
+/* Arriving from a dot: the page is already showing inside the window that opened, so its scroll-in entrance would look like a refresh. Skipped. */
+html.dive-arrival.js-reveal [data-reveal] { opacity: 1 !important; transform: none !important; transition: none !important; }
+
+/* Arriving from a dot on the landing page: the window the dot opened already shows the page, so the page change itself has no fade. */
+html[data-astro-diving]::view-transition-old(root), html[data-astro-diving]::view-transition-new(root),
+html:has(> .dive-veil)::view-transition-group(*), html:has(> .dive-veil)::view-transition-old(*), html:has(> .dive-veil)::view-transition-new(*) { animation: none !important; }
+
+/* Page transitions: the page cross-fades, and elements that exist on both pages (a project's picture and title) glide from one place to the other. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; animation-timing-function: ease-out; }
+::view-transition-group(*) { animation-duration: 560ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+/* A gliding element changes shape on the way; fill the box instead of stretching its snapshot. */
+::view-transition-old(*):not(:only-child), ::view-transition-new(*):not(:only-child) { height: 100%; object-fit: cover; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .js-reveal [data-reveal] { opacity: 1; transform: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Long-form content (case studies, posts) */
+.case-study h2 { font-size: var(--text-h2); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; margin-top: 4rem; margin-bottom: 1rem; }
+  .case-study h2:first-child { margin-top: 0; }
+  .case-study p, .case-study li { margin-bottom: 1rem; }
+  .case-study ul { list-style: disc; padding-left: 1.25rem; }
+  .case-study a { color: var(--accent); }
+  .case-study figure { margin-block: 2rem; }
+  .case-study img, .case-study svg { border-radius: var(--radius-ui); max-width: 100%; height: auto; }
+  .case-study figcaption { color: var(--muted); font-size: var(--text-small); margin-top: 0.5rem; }
+  /* Project case studies: scannable, not a wall of text. Numbered sections, a larger opening line, and lists as tiles. */
+  .story { max-width: 44rem; counter-reset: section; }
+  .story h2 { counter-increment: section; margin-top: 5rem; padding-top: 1.5rem; border-top: 1px solid var(--divider); font-size: clamp(1.625rem, 3.2vw, 2rem); letter-spacing: -0.02em; }
+  .story h2:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
+  .story h2::before { content: counter(section, decimal-leading-zero); display: block; margin-bottom: 0.625rem; font-size: var(--text-caption); font-weight: 500; letter-spacing: 0.12em; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .story p { line-height: 1.7; max-width: 38rem; }
+  .story h2 + p { font-size: 1.1875rem; line-height: 1.6; letter-spacing: -0.005em; }
+  .story ul { list-style: none; padding: 0; display: grid; gap: 0.75rem; margin-block: 1.5rem; }
+  @media (min-width: 640px) { .story ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .story li { margin: 0; padding: 1rem 1.125rem 1.125rem; border: 1px solid var(--divider); border-radius: var(--radius-ui); background: var(--raised); line-height: 1.55; color: var(--muted); font-size: var(--text-small); }
+  .story li > strong:first-child { display: block; margin-bottom: 0.375rem; font-size: var(--text-body); font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+  .case-study code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surface); padding: 0.1em 0.35em; border-radius: 6px; }
+
+
+
+/* Page titles: lowercase serif, regular weight. Unlayered, so it wins over the Tailwind weight utilities. */
+/* Every page except the landing page sets its text smaller (about 12%). Only the page's own content (main) is scaled; the sidebar, the top
+   bar and the landing page keep their sizes. The text sizes are variables, so changing them here is enough. */
+body:not(:has(.intro)) main {
+  --text-caption: 0.625rem;
+  --text-small: 0.75rem;
+  --text-body: 0.875rem;
+  --text-h3: 0.9375rem;
+  --text-h2: 1.25rem;
+  --text-h1: clamp(1.75rem, 4.1vw, 2.6rem);
+  font-size: var(--text-body);
+}
+
+/* Every page heading is set like the name on the landing page: a light, tight sans, all lowercase. */
+h1 { font-family: var(--font-sans); text-transform: lowercase; font-weight: 400; letter-spacing: -0.035em; line-height: 1.05; }
+
+/* Theme-specific logo files: show the light-mode file by default, swap in dark mode. */
+.logo-dark { display: none; }
+:root[data-theme="dark"] .logo-light { display: none; }
+:root[data-theme="dark"] .logo-dark { display: inline-block; }
+
+/* ---- Off the keyboard: interest cards ---- */
+/* Photo stack: resting tilt, fans out on hover or keyboard focus. Photos fade/sharpen in once. */
+.photo-stack { --fan-on: 0; }
+.photo-stack:is(:hover, :focus-visible) { --fan-on: 1; }
+/* Stack position: 0 is the front photo. Clicking advances every photo one position. */
+.photo[data-pos="0"] { --tilt: 0deg; --fan: 0; z-index: 3; }
+.photo[data-pos="1"] { --tilt: -2.5deg; --fan: -1; z-index: 2; }
+.photo[data-pos="2"] { --tilt: 2deg; --fan: 1; z-index: 1; }
+.photo.is-leaving { --fan-on: 0; transform: translateX(40%) rotate(8deg); opacity: 0 !important; }
+.photo {
+  transform: translate(calc(var(--fan-on) * var(--fan, 0) * 12%), var(--rise, 0px)) rotate(calc(var(--tilt, 0deg) + var(--fan-on) * var(--fan, 0) * 6deg));
+  transition: transform 350ms ease-out, opacity 600ms ease-out, filter 600ms ease-out;
+}
+.js-reveal [data-interest] .photo { --rise: 8px; opacity: 0; filter: blur(8px); }
+.js-reveal [data-interest].is-visible .photo { --rise: 0px; opacity: 1; filter: none; }
+
+/* Elevation graph: the line draws left to right, the area fades in, the summit dot settles and pulses once. */
+.elev-path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.elev-ring { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.js-reveal [data-interest] .elev-path { stroke-dashoffset: 1; transition: stroke-dashoffset 1400ms ease-out 200ms; }
+.js-reveal [data-interest] .elev-area { opacity: 0; transition: opacity 800ms ease-out 900ms; }
+.js-reveal [data-interest] .elev-dot { opacity: 0; transition: opacity 300ms ease-out 1500ms; }
+.js-reveal [data-interest].is-visible .elev-path { stroke-dashoffset: 0; }
+.js-reveal [data-interest].is-visible .elev-area, .js-reveal [data-interest].is-visible .elev-dot { opacity: 1; }
+.js-reveal [data-interest].is-visible .elev-ring { animation: elev-pulse 900ms ease-out 1500ms backwards; }
+@keyframes elev-pulse { from { opacity: 0.8; transform: scale(0.6); } to { opacity: 0; transform: scale(3); } }
+
+
+/* ---- Badminton: rally scene and split-flap score ---- */
+.rally { position: relative; height: 84px; container-type: inline-size; user-select: none; -webkit-user-select: none; }
+.rally .court-line { position: absolute; inset: auto 0 0 0; height: 1px; background: var(--divider); }
+.rally .net { position: absolute; left: 50%; bottom: 0; width: 1px; height: 44px; background: var(--divider); transform-origin: bottom center; }
+.rally .net::before { content: ""; position: absolute; top: 0; left: -5px; width: 11px; height: 2px; border-radius: 1px; background: var(--muted); opacity: 0.45; }
+.rally .sx, .rally .sy, .rally .sr { position: absolute; left: 0; bottom: 2px; }
+.rally .sy, .rally .sr { inset: auto; left: 0; bottom: 0; }
+.rally .sr { position: relative; }
+.rally .shuttle { display: block; }
+/* Resting state (also the final state under reduced motion): shuttle landed right of the net, tilted cork-down. */
+.rally .sx { transform: translateX(76cqw); }
+.rally .sr { transform: rotate(84deg); }
+
+/* Net ripple when hovering the card (desktop only). */
+@media (hover: hover) {
+  .interest-card:hover .rally .net { animation: net-ripple 450ms ease-out; }
+}
+@keyframes net-ripple { 0% { transform: skewX(0); } 25% { transform: skewX(9deg); } 55% { transform: skewX(-6deg); } 80% { transform: skewX(2deg); } 100% { transform: skewX(0); } }
+
+/* Split-flap digits: top half folds down, then the bottom half folds into place, digit by digit. */
+.flip { position: relative; display: inline-block; width: 1.1em; height: 1.7em; font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); background: var(--raised); border-radius: 6px; perspective: 240px; box-shadow: 0 0 0 0.5px var(--divider); }
+.flip i { position: absolute; left: 0; right: 0; height: 1.7em; line-height: 1.7em; text-align: center; font-style: normal; }
+.flip-top, .flip-bottom { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: var(--raised); backface-visibility: hidden; }
+.flip-top { top: 0; transform-origin: bottom; border-radius: 6px 6px 0 0; border-bottom: 0.5px solid var(--divider); }
+.flip-top i { top: 0; }
+.flip-bottom { bottom: 0; transform-origin: top; border-radius: 0 0 6px 6px; }
+.flip-bottom i { bottom: 0; }
+.flip-sep { align-self: center; font-size: 1.15rem; font-weight: 600; color: var(--muted); }
+.js-reveal [data-interest] .flip-top { transform: rotateX(90deg); }
+.js-reveal [data-interest] .flip-bottom { transform: rotateX(-90deg); }
+.js-reveal [data-interest].is-visible .flip-top { animation: flip-top 260ms ease-in calc(var(--d) * 140ms + 600ms) both; }
+.js-reveal [data-interest].is-visible .flip-bottom { animation: flip-bottom 260ms ease-out calc(var(--d) * 140ms + 860ms) both; }
+@keyframes flip-top { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
+@keyframes flip-bottom { from { transform: rotateX(-90deg); } to { transform: rotateX(0deg); } }
+@media (prefers-reduced-motion: reduce) { .interest-card .rally .net { animation: none !important; } }
+
+/* Rackets: player on the left, opponent on the right. JS moves them while the rally runs. */
+.racket { position: absolute; bottom: 0; left: 0; width: 14px; height: 46px; will-change: transform; }
+.racket.player { transform: translateX(6px); }
+.racket.opp { transform: translateX(calc(100cqw - 20px)); }
+.racket-rot { width: 100%; height: 100%; transform-origin: 50% 94%; transform: rotate(-8deg); }
+.racket.opp .racket-rot { transform: rotate(8deg); }
+.racket.opp svg { transform: scaleX(-1); }
+
+/* Roadmap (Leadership): a thin line with a node per stop. The last stop, the present, is filled with the text color. */
+.roadmap { border-left: 1px solid var(--divider); }
+.roadmap-node { border: 1px solid var(--divider); }
+.roadmap-node.is-now { background: var(--text); border-color: var(--text); box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 14%, transparent); }
+.roadmap-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--divider); text-underline-offset: 4px; transition: text-decoration-color 150ms ease-out; }
+.roadmap-link:hover { text-decoration-color: var(--text); }
+
+/* ---- Textures ---- */
+/* 1. Fine film grain, site-wide. An inline SVG noise tile on a fixed layer behind everything. Felt more than seen. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  opacity: 0.035;
+}
+:root[data-theme="dark"] body::before { opacity: 0.055; }
+@media (max-width: 767px) { body::before { opacity: 0.028; } :root[data-theme="dark"] body::before { opacity: 0.045; } }
+
+/* 2. Corner dots. */
+/* A field of dots that fades out from the top-right corner of every page except the landing page, which draws its own. Behind the content,
+   and it ignores the pointer. (The grid-of-lines version: two linear-gradients, one to the right and one to the bottom, each a 1px line in
+   color-mix(in srgb, var(--text) 16%, transparent), with background-size: 32px 32px.) */
+.corner-dots {
+  position: absolute; top: 0; right: 0; z-index: -1; pointer-events: none; width: min(46%, 34rem); aspect-ratio: 1.1;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 42%, transparent) 1px, transparent 1.5px);
+  background-size: 16px 16px;
+  background-position: right top;
+  -webkit-mask-image: radial-gradient(circle at 100% 0%, #000 0%, rgb(0 0 0 / 0.5) 32%, transparent 70%);
+          mask-image: radial-gradient(circle at 100% 0%, #000 0%, rgb(0 0 0 / 0.5) 32%, transparent 70%);
+}
+
+/* The landing page draws its own travelling corner grids, so the shared one is hidden there. */
+body:has(.intro) .corner-dots { display: none; }
+
+/* Section title in the same voice as the page titles (lowercase serif), a step smaller. */
+.title-serif { font-family: var(--font-serif); font-weight: 400; text-transform: lowercase; letter-spacing: -0.01em; line-height: 1.05; font-size: clamp(1.75rem, 3.6vw, 2.5rem); }
+
+/* Neutral variants (no blue): links and buttons in the text color, used on the Contact page. */
+.link-neutral { color: var(--text); text-decoration: underline; text-decoration-color: var(--divider); text-underline-offset: 4px; transition: text-decoration-color 150ms ease-out; }
+.link-neutral:hover { text-decoration-color: var(--text); }
+.btn-neutral { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.25rem; background: var(--text); color: var(--bg); border: 0; border-radius: 999px; font: inherit; font-weight: 500; cursor: pointer; transition: opacity 150ms ease-out; }
+.btn-neutral:hover { opacity: 0.85; }
+.btn-neutral:disabled { opacity: 0.35; cursor: not-allowed; }
+.neutral-focus :focus-visible { outline-color: var(--text); }
+
+/* Flatten a picture logo to one tone: black in light mode, white in dark mode. */
+.mono-logo { filter: brightness(0); }
+:root[data-theme="dark"] .mono-logo { filter: brightness(0) invert(1); }
+
+/* The Lab asks for square corners everywhere that uses the shared radius. */
+html[data-square] { --radius-ui: 0px; }

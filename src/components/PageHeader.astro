@@ -1,0 +1,7 @@
+---
+const { title, line } = Astro.props as { title: string; line?: string };
+---
+<header class="prose-width" data-reveal>
+  <h1 class="text-h1 font-bold tracking-tight leading-tight">{title}</h1>
+  {line && <p class="mt-3 text-h3 text-muted leading-snug">{line}</p>}
+</header>

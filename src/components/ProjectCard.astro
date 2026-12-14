@@ -1,0 +1,31 @@
+---
+import type { CollectionEntry } from 'astro:content';
+const { project } = Astro.props as { project: CollectionEntry<'projects'> };
+const { title, summary, metric, cover, coverBg, link, category, status, stack, placeholder } = project.data;
+const href = link ?? `/work/${project.id}`;
+// A white logo (white on transparent, with "white" in its file name) is shown whole, centered, on a dark panel. Any other picture, including a
+// colour logo that has its own background, fills the space like a screenshot.
+const isLogo = Boolean(cover && cover.includes('/project_logos/') && /white/i.test(cover));
+// The picture and title share a transition name with the same elements on the case study page, so opening it glides them across.
+const eyebrow = [category, status].filter(Boolean).join(' · ');
+const tech = stack.slice(0, 4).join(' · ');
+---
+<li data-reveal>
+  <a href={href} target={link ? '_blank' : undefined} rel={link ? 'noopener' : undefined}
+     class="group flex flex-col overflow-hidden rounded-[var(--radius-ui)] border border-divider bg-raised text-text no-underline transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:shadow-card-hover focus-visible:-translate-y-0.5 focus-visible:shadow-card-hover h-full">
+    <div transition:name={`cover-${project.id}`} class:list={['aspect-[4/3] w-full shrink-0 overflow-hidden border-b border-divider', isLogo && !coverBg && 'bg-black']} style={isLogo && coverBg ? `background-color:${coverBg}` : undefined}>
+      {cover
+        ? <img src={cover} alt={`${title} ${isLogo ? 'logo' : 'screenshot'}`} loading="lazy" class:list={['h-full w-full transition-[scale] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]', isLogo ? 'object-contain p-12' : 'object-cover']} />
+        : <div class="flex h-full min-h-28 w-full items-center justify-center text-small todo">TODO: screenshot</div>}
+    </div>
+    <div class="flex flex-1 flex-col p-6 pb-8">
+      {eyebrow && <p class="text-caption uppercase tracking-widest text-muted">{eyebrow}</p>}
+      <h3 transition:name={`title-${project.id}`} class:list={['text-h3 font-semibold tracking-tight', eyebrow && 'mt-1', placeholder && 'todo']}>{title}{link && <span class="ml-1 text-muted" aria-hidden="true">↗</span>}</h3>
+      <p class="mt-1 text-muted">{summary}</p>
+      <p class="mt-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-small">
+        <span><span class="font-semibold">{metric.value}</span> <span class="text-muted">{metric.label}</span></span>
+        <span class="text-caption text-muted">{tech}</span>
+      </p>
+    </div>
+  </a>
+</li>

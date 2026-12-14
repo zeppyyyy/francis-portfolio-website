@@ -1,0 +1,22 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import Icon from './Icon.astro';
+const { community } = Astro.props as { community: CollectionEntry<'communities'> };
+const { name, line, since, url, logo, logoAlt, placeholder } = community.data;
+const Tag = url ? 'a' : 'div';
+---
+<li data-reveal>
+  <Tag href={url} target={url ? '_blank' : undefined} rel={url ? 'noopener' : undefined}
+    class:list={['group flex h-full items-center gap-4 rounded-[var(--radius-ui)] bg-surface p-5 text-text no-underline shadow-card', url && 'transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-card-hover focus-visible:-translate-y-0.5 focus-visible:shadow-card-hover']}>
+    <span class:list={['flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl text-muted', logo ? 'bg-white ring-1 ring-black/5' : 'bg-raised']}>
+      {logo ? <Image src={logo} alt={logoAlt} width={96} height={96} class="h-full w-full object-contain p-1.5" /> : <Icon name="users" size={22} />}
+    </span>
+    <span class="min-w-0 flex-1">
+      <span class:list={['block font-semibold leading-snug', placeholder && 'todo']}>{name}</span>
+      <span class="mt-0.5 block text-small text-muted">{line}</span>
+      {since && <span class="mt-0.5 block text-caption text-muted">{since}</span>}
+    </span>
+    {url && <span class="shrink-0 text-muted transition-colors duration-150 group-hover:text-text" aria-hidden="true"><Icon name="arrow-up-right" size={18} /></span>}
+  </Tag>
+</li>

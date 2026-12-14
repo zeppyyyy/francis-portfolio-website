@@ -1,0 +1,6 @@
+group: "Tools"
+items:
+  - { name: "Git" }
+  - { name: "GitHub" }
+  - { name: "n8n" }
+order: 7

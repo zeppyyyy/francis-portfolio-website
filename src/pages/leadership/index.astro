@@ -1,0 +1,47 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import CommunityCard from '../../components/CommunityCard.astro';
+
+// Roadmap runs from the earliest role at the top to the present at the bottom.
+const orgs = (await getCollection('organizations')).sort((a, b) => a.data.order - b.data.order);
+const communities = (await getCollection('communities')).sort((a, b) => a.data.order - b.data.order);
+// "700+" -> count to 700, keep the "+"
+const parts = (v: string) => ({ n: parseFloat(v.replace(/,/g, '')), suffix: v.replace(/^[\d.,]+/, '') });
+const current = (end: string) => end === 'Present';
+---
+<Base title="Leadership" description="Student communities I have led and supported, and the events they delivered.">
+  <div class="container-page pt-12 md:pt-16 pb-24">
+    <PageHeader title="Leadership" line="Communities I help run, and the events we deliver." />
+
+    <ol class="roadmap mt-14 ml-1">
+      {orgs.map((o) => (
+        <li class="roadmap-item relative pl-8 pb-14 last:pb-0" data-reveal>
+          <span class:list={['roadmap-node absolute -left-[7px] top-1.5 h-3.5 w-3.5 rounded-full', current(o.data.end) ? 'is-now' : 'bg-bg']} aria-hidden="true"></span>
+          <p class="font-mono text-caption text-muted">{o.data.start} – {o.data.end}</p>
+          <h2 class:list={['mt-2 text-h3 font-semibold tracking-tight leading-snug', o.data.placeholder && 'todo']}>
+            <a href={`/leadership/${o.id}`} class="roadmap-link">{o.data.name}</a>
+          </h2>
+          <p class="mt-1 text-muted">{o.data.role} · {o.data.place}</p>
+          <p class="mt-3 prose-width">{o.data.summary}</p>
+          <p class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-small text-muted">
+            {o.data.metrics.map((m) => { const p = parts(m.value); return <span><span class="inline-block font-semibold text-text tabular-nums" style={`min-width:${m.value.length}ch`} data-count={Number.isNaN(p.n) ? undefined : p.n} data-suffix={p.suffix || undefined} data-count-group="leadership">{m.value}</span> {m.label}</span>; })}
+          </p>
+        </li>
+      ))}
+    </ol>
+
+    <section class="section" aria-label="Communities">
+      <h2 class="title-serif">Communities</h2>
+      <p class="mt-2 mb-8 text-muted">Groups I am part of.</p>
+      <ul class="grid auto-rows-fr gap-4 sm:grid-cols-2">
+        {communities.map((c) => <CommunityCard community={c} />)}
+      </ul>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import '../../scripts/countUp';
+</script>

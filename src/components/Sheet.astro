@@ -1,0 +1,56 @@
+---
+// Side sheet (bottom sheet on mobile). Open with any element carrying data-sheet-open="<id>".
+const { id, title } = Astro.props as { id: string; title: string };
+---
+<dialog id={id} class="sheet" aria-labelledby={`${id}-title`}>
+  <div class="sheet-body">
+    <div class="flex items-start justify-between gap-4">
+      <h2 id={`${id}-title`} class="text-h2 font-semibold tracking-tight leading-tight">{title}</h2>
+      <button type="button" data-sheet-close class="link text-small min-h-11 min-w-11 inline-flex items-center justify-end" aria-label="Close">Close</button>
+    </div>
+    <div class="mt-6"><slot /></div>
+  </div>
+</dialog>
+
+<style is:global>
+  dialog.sheet {
+    background: var(--bg); color: var(--text); border: 0; padding: 0;
+    width: 100%; max-width: 100%; max-height: 85vh; margin: auto 0 0 0;
+    border-radius: var(--radius-ui) var(--radius-ui) 0 0;
+    box-shadow: 0 -8px 40px rgb(0 0 0 / 0.12);
+  }
+  dialog.sheet[open] { animation: sheet-up 250ms ease-out; }
+  dialog.sheet::backdrop { background: rgb(0 0 0 / 0.35); }
+  .sheet-body { padding: 1.5rem; overflow-y: auto; max-height: 85vh; }
+  @media (min-width: 768px) {
+    dialog.sheet {
+      width: 420px; max-height: 100vh; height: 100vh; margin: 0 0 0 auto;
+      border-radius: var(--radius-ui) 0 0 var(--radius-ui);
+      box-shadow: -8px 0 40px rgb(0 0 0 / 0.12);
+    }
+    dialog.sheet[open] { animation: sheet-in 250ms ease-out; }
+    .sheet-body { max-height: 100vh; padding: 2rem; }
+  }
+  @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+  @keyframes sheet-in { from { transform: translateX(24px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { dialog.sheet[open] { animation: none; } }
+</style>
+
+<script>
+  function setupSheets() {
+    if ((window as any).__sheetsBound) return;
+    (window as any).__sheetsBound = true;
+    document.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      const opener = t.closest<HTMLElement>('[data-sheet-open]');
+      if (opener) {
+        const dlg = document.getElementById(opener.dataset.sheetOpen!) as HTMLDialogElement | null;
+        dlg?.showModal();
+        return;
+      }
+      if (t.closest('[data-sheet-close]')) (t.closest('dialog') as HTMLDialogElement)?.close();
+      else if (t instanceof HTMLDialogElement && t.classList.contains('sheet')) t.close(); // backdrop click
+    });
+  }
+  setupSheets();
+</script>

@@ -1,0 +1,301 @@
+---
+import { nav, profile } from '../data/profile';
+import Icon from './Icon.astro';
+import NavIcon from './NavIcon.astro';
+import { readFileSync } from 'node:fs';
+import { siGithub } from 'simple-icons';
+const phosphor = (dir: string, file: string) => readFileSync(`node_modules/@phosphor-icons/core/assets/${dir}/${file}.svg`, 'utf8').replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>[\s\S]*$/, '');
+// Bottom of the sidebar. GitHub is the official mark; LinkedIn is no longer in simple-icons, so it is Phosphor's solid logo.
+const contacts = [
+  profile.email && { label: 'Email', href: `mailto:${profile.email}`, inner: phosphor('regular', 'envelope-simple'), path: '' },
+  profile.links.github && { label: 'GitHub', href: profile.links.github, path: siGithub.path, inner: '' },
+  profile.links.linkedin && { label: 'LinkedIn', href: profile.links.linkedin, inner: phosphor('fill', 'linkedin-logo-fill'), path: '' },
+].filter(Boolean) as { label: string; href: string; path: string; inner: string }[];
+const emailItem = contacts.find((c) => c.label === 'Email');
+const path = Astro.url.pathname;
+const isActive = (href: string) => path === href || path.startsWith(href + '/');
+---
+<!-- Desktop: fixed left sidebar. It persists between pages, so the liquid can flow from one item to the next. -->
+<aside transition:persist="sidebar" class="hidden md:flex fixed inset-y-0 left-0 z-40 w-48 flex-col justify-between border-r border-divider px-5 py-6">
+  <div>
+    <a href="/" class="block font-mono text-small font-normal lowercase tracking-tight text-text no-underline">{profile.name}</a>
+
+    <nav aria-label="Primary" data-primary-nav class="relative mt-8 flex flex-col -mx-3">
+      {nav.map((n) => (
+        <a href={n.href} aria-current={isActive(n.href) ? 'page' : undefined} data-solid={isActive(n.href) ? '' : undefined}
+           class:list={['nav-item min-h-10 inline-flex items-center gap-[9px] pl-[11px] pr-3 text-small text-muted no-underline transition-colors duration-150 hover:text-text aria-[current=page]:text-text aria-[current=page]:font-semibold', n.href === '/contact' && 'mt-3 before:absolute before:-top-1.5 before:left-3 before:right-3 before:h-px before:bg-divider']}>
+          <NavIcon name={n.icon} />{n.label}
+        </a>
+      ))}
+      <!-- The liquid. One tapered strand (body + round head + round tail), softened by a light "goo" filter. Drawn by the script below. -->
+      <svg class="nav-liquid" aria-hidden="true" focusable="false">
+        <defs>
+          <filter id="nav-goo" filterUnits="userSpaceOnUse" x="-20" y="-20" width="240" height="900" color-interpolation-filters="sRGB">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="b" />
+            <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 30 -9" />
+          </filter>
+        </defs>
+        <g filter="url(#nav-goo)" fill="currentColor">
+          <path class="strand-body" d="" />
+          <circle class="strand-head" r="11" cx="0" cy="0" />
+          <circle class="strand-tail" r="11" cx="0" cy="0" />
+        </g>
+      </svg>
+    </nav>
+  </div>
+
+  <div class="-mx-2">
+    <!-- Email shown in full next to its icon (the address wraps to fit the narrow sidebar), then GitHub and LinkedIn as icons. -->
+    {emailItem && (
+      <a href={emailItem.href} class="block px-2 py-2 text-caption leading-snug break-all text-muted hover:text-text transition-colors duration-150">{profile.email}</a>
+    )}
+    <ul class="flex items-center">
+      {contacts.filter((c) => c.label !== 'Email').map((c) => (
+        <li>
+          <a href={c.href} aria-label={c.label} title={c.label} {...(c.href.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {})}
+            class="min-h-11 min-w-11 inline-flex items-center justify-center text-muted hover:text-text transition-colors duration-150">
+            {c.path
+              ? <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d={c.path} /></svg>
+              : <svg viewBox="0 0 256 256" width="22" height="22" fill="currentColor" aria-hidden="true" set:html={c.inner} />}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</aside>
+
+<!-- Mobile: top bar with menu -->
+<header class="md:hidden sticky top-0 z-40 border-b border-divider bg-bg">
+  <div class="container-page flex h-14 items-center justify-between">
+    <a href="/" class="font-mono text-small font-normal lowercase tracking-tight text-text no-underline min-h-11 inline-flex items-center">{profile.name}</a>
+    <div class="flex items-center">
+      <button type="button" data-theme-toggle class="min-h-11 min-w-11 inline-flex items-center justify-center text-muted hover:text-text" aria-label="Toggle color theme">
+        <span class="theme-icon theme-icon-dark"><Icon name="sun" /></span>
+        <span class="theme-icon theme-icon-light"><Icon name="moon" /></span>
+      </button>
+      <button type="button" id="menu-toggle" class="min-h-11 min-w-11 inline-flex items-center justify-center text-muted hover:text-text" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+        <Icon name="menu" />
+      </button>
+    </div>
+  </div>
+  <nav id="mobile-menu" aria-label="Mobile" hidden class="border-t border-divider bg-bg">
+    <div class="container-page py-2 flex flex-col">
+      {nav.map((n) => (
+        <a href={n.href} class="min-h-12 inline-flex items-center gap-3 text-body text-text no-underline border-b border-divider last:border-0"><NavIcon name={n.icon} filled={false} />{n.label}</a>
+      ))}
+    </div>
+  </nav>
+</header>
+
+<style is:global>
+  /* Sun and moon sit on top of each other and swap with a quick turn, scale, and fade. */
+  [data-theme-toggle] { position: relative; }
+  .theme-icon { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    transition: transform 350ms cubic-bezier(0.34, 1.4, 0.64, 1), opacity 250ms ease-out; }
+  .theme-icon-light { opacity: 1; transform: rotate(0deg) scale(1); }               /* light mode shows the moon */
+  .theme-icon-dark { opacity: 0; transform: rotate(-90deg) scale(0.4); }
+  :root[data-theme='dark'] .theme-icon-light { opacity: 0; transform: rotate(90deg) scale(0.4); }
+  :root[data-theme='dark'] .theme-icon-dark { opacity: 1; transform: rotate(0deg) scale(1); }
+  @media (prefers-reduced-motion: reduce) { .theme-icon { transition: none; } }
+  [data-theme-toggle][aria-disabled='true'] { opacity: 0.35; cursor: not-allowed; }
+
+  /* Sidebar icons: a light outline, and a solid version for the active item (black; white in dark mode), no tile behind it.
+     The script sets data-solid on the new item the moment the liquid lands in it, and removes it from the old item at once. */
+  .nav-item { position: relative; z-index: 1; }
+  .nav-icon { position: relative; display: block; width: 20px; height: 20px; flex: none; }
+  .nav-icon svg { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 160ms ease-out; }
+  .ni-fill { opacity: 0; }
+  .nav-item[data-solid] .ni-fill { opacity: 1; }
+  .nav-item[data-solid] .ni-outline { opacity: 0; }
+  /* The liquid passes over the icons in its way. It is invisible at rest. */
+  .nav-liquid { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; color: var(--text); }
+  .nav-liquid g { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .nav-icon svg, .nav-item .ni-fill, .nav-item .ni-outline { transition: none; } }
+</style>
+
+<script>
+  // ---- Mobile menu and theme toggle (bound once per element, because the sidebar persists between pages) ----
+  function setup() {
+    const btn = document.getElementById('menu-toggle');
+    const menu = document.getElementById('mobile-menu');
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const open = btn.getAttribute('aria-expanded') === 'true';
+        btn.setAttribute('aria-expanded', String(!open));
+        btn.setAttribute('aria-label', open ? 'Open menu' : 'Close menu');
+        if (menu) menu.hidden = open;
+      });
+    }
+    document.querySelectorAll<HTMLElement>('[data-theme-toggle]').forEach((el) => {
+      if (el.dataset.bound) return;
+      el.dataset.bound = '1';
+      el.addEventListener('click', () => {
+        const root = document.documentElement;
+        if (root.dataset.forceTheme) return; // this page is always one theme
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        const apply = () => {
+          root.dataset.theme = next;
+          try { localStorage.setItem('theme', next); } catch {}
+        };
+        if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+        // Circular reveal that grows outward from the toggle button.
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+        root.classList.add('theme-vt');
+        const t = document.startViewTransition(apply);
+        t.ready.then(() => root.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: 450, easing: 'ease-out', pseudoElement: '::view-transition-new(root)' }
+        ));
+        t.finished.finally(() => root.classList.remove('theme-vt'));
+      });
+    });
+  }
+  // On a page that forces a theme, the toggle is shown as unavailable.
+  function syncToggles() {
+    const forced = !!document.documentElement.dataset.forceTheme;
+    document.querySelectorAll<HTMLElement>('[data-theme-toggle]').forEach((el) => {
+      el.setAttribute('aria-disabled', String(forced));
+      if (forced) el.title = 'This section is always dark'; else el.removeAttribute('title');
+    });
+  }
+  setup();
+  syncToggles();
+  document.addEventListener('astro:after-swap', () => { setup(); syncToggles(); });
+  document.addEventListener('astro:page-load', syncToggles);
+
+  // ---- Liquid between sidebar items ----
+  // The active icon turns to black liquid, stretches toward the new item and pours into it. The liquid never scales up or
+  // down: its head keeps the icon's size the whole way. The further it stretches, the thinner its trailing end gets, and
+  // as the tail catches up it swells back into a round drop, which becomes the new solid icon. Only the path is redrawn.
+  // Tune the feel here:
+  const SPEED = 0.9;        // extra travel time (ms) per px of distance. Higher = slower, more graceful on long hops.
+  const MOVE_MIN = 360;     // shortest time (ms) for the head to arrive, however close the next item is.
+  const MOVE_MAX = 660;     // longest time (ms) for the head to arrive.
+  const TAIL_LAG = 0.2;     // how long the tail waits before following (share of the head's travel time).
+  const TAIL_EXTRA = 200;   // extra ms the tail needs to catch up after the head. More = a longer, thinner stretched strand.
+  const STRETCH_PX = 150;   // the stretch (px between head and tail) at which the tail is at its thinnest.
+  const TAIL_MIN = 1.4;     // radius (px) of the thinnest tail. Smaller = a finer thread.
+  const TAPER = 1.35;       // how the strand thickens from tail to head. Higher = the thin part reaches further up the strand.
+  const R = 11;             // head radius (px): a little larger than the 20px icon so the drop covers it.
+  const CX = 21;            // centre of the icon column (px, from the left edge of the nav).
+
+  const nav = () => document.querySelector<HTMLElement>('[data-primary-nav]');
+  const items = () => Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-primary-nav] .nav-item'));
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  const clamp01 = (v: number) => Math.min(Math.max(v, 0), 1);
+  const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2); // smooth start and finish
+  const smooth = (t: number) => t * t * (3 - 2 * t);
+
+  const activeIndex = (path: string) =>
+    items().findIndex((a) => { const h = new URL(a.href).pathname; return path === h || path.startsWith(h + '/'); });
+  const cyOf = (i: number) => { const a = items()[i]; return a.offsetTop + a.offsetHeight / 2; }; // centre of an item's icon
+
+  let head = 0, tail = 0, alpha = 0;     // the two ends of the strand (px), and its opacity
+  let current = -1;                       // the item that is active
+  let raf = 0, solidTimer = 0, animating = false, bound = false;
+
+  function draw() {
+    const g = document.querySelector<SVGGElement>('.nav-liquid g');
+    const body = document.querySelector<SVGPathElement>('.strand-body');
+    const hc = document.querySelector<SVGCircleElement>('.strand-head');
+    const tc = document.querySelector<SVGCircleElement>('.strand-tail');
+    if (!g || !body || !hc || !tc) return;
+    g.style.opacity = String(alpha);
+    const dist = Math.abs(head - tail);
+    const wTail = lerp(R, TAIL_MIN, smooth(clamp01(dist / STRETCH_PX)));   // the tail thins as the strand stretches
+    const N = 28, left: string[] = [], right: string[] = [];
+    for (let k = 0; k <= N; k++) {
+      const s = k / N;                                                       // 0 = tail, 1 = head
+      const y = lerp(tail, head, s).toFixed(1);
+      const w = lerp(wTail, R, Math.pow(s, TAPER));                          // half-width: thin at the tail, full at the head
+      left.push(`${(CX - w).toFixed(1)} ${y}`);
+      right.push(`${(CX + w).toFixed(1)} ${y}`);
+    }
+    body.setAttribute('d', `M${left.join('L')}L${right.reverse().join('L')}Z`);
+    hc.setAttribute('cx', String(CX)); hc.setAttribute('cy', head.toFixed(1)); hc.setAttribute('r', String(R));
+    tc.setAttribute('cx', String(CX)); tc.setAttribute('cy', tail.toFixed(1)); tc.setAttribute('r', wTail.toFixed(2));
+  }
+
+  // The liquid is at rest: gone from view.
+  function rest() { cancelAnimationFrame(raf); animating = false; alpha = 0; draw(); }
+
+  // How long a pour from `from` to `to` takes. If the liquid is already flowing, it carries on from where it is.
+  function timing(from: number, to: number) {
+    const dist = Math.abs(cyOf(to) - (animating ? head : cyOf(from)));
+    const moveMs = Math.min(Math.max(MOVE_MIN + dist * SPEED - 40, MOVE_MIN), MOVE_MAX);
+    return { moveMs, lagMs: moveMs * TAIL_LAG, endMs: moveMs + TAIL_EXTRA };
+  }
+
+  // Pour the liquid from item `from` to item `to`.
+  function flow(from: number, to: number, { moveMs, lagMs, endMs }: ReturnType<typeof timing>) {
+    const resume = animating;
+    cancelAnimationFrame(raf);
+    const h0 = resume ? head : cyOf(from), t0Pos = resume ? tail : cyOf(from), a0 = resume ? alpha : 0;
+    const target = cyOf(to);
+    const start = performance.now();
+    animating = true;
+    const tick = (now: number) => {
+      const t = now - start;
+      head = lerp(h0, target, inOut(clamp01(t / moveMs)));
+      tail = lerp(t0Pos, target, inOut(clamp01((t - lagMs) / (endMs - lagMs))));
+      // Fades in over the old icon as it lets go, and fades out over the new one as it lands. Never scaled.
+      alpha = lerp(a0, 1, clamp01(t / 90)) * (1 - smooth(clamp01((t - (endMs - 150)) / 170)));
+      draw();
+      if (t < endMs + 40) raf = requestAnimationFrame(tick);
+      else { animating = false; alpha = 0; draw(); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // Keep the links' "current page" state in step with the address.
+  function markCurrent(idx: number) {
+    items().forEach((a, i) => (i === idx ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  }
+
+  function setActive(idx: number, animate: boolean) {
+    if (idx === current) return;
+    const from = current;
+    const pour = animate && !reduce() && from >= 0 && idx >= 0 ? timing(from, idx) : null;
+    current = idx;
+    markCurrent(idx);
+    // The old icon lets go at once. The new one turns solid just as the liquid lands in it (or at once, with no liquid).
+    clearTimeout(solidTimer);
+    items().forEach((a) => a.removeAttribute('data-solid'));
+    const solid = () => items()[idx]?.setAttribute('data-solid', '');
+    if (pour) { solidTimer = window.setTimeout(solid, Math.max(0, pour.endMs - 140)); flow(from, idx, pour); }
+    else { solid(); rest(); }
+  }
+
+  function bindOnce() {
+    if (bound || !nav()) return;
+    bound = true;
+    // Start the liquid the moment a sidebar link is clicked, without waiting for the next page to load.
+    nav()!.addEventListener('click', (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('.nav-item');
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const i = items().indexOf(a);
+      if (i >= 0) setActive(i, true);
+    });
+  }
+
+  // The landing page's graph tells the sidebar where a dot is about to take you, so the matching item lights up as the transition begins
+  // instead of waiting for the new page to load.
+  document.addEventListener('sidebar:preview', (e) => {
+    const i = activeIndex(String((e as CustomEvent).detail));
+    if (i >= 0) setActive(i, true);
+  });
+
+  let first = true;
+  function onLoad() {
+    bindOnce();
+    if (!nav()) return;
+    setActive(activeIndex(location.pathname), !first); // the first paint has no movement
+    first = false;
+  }
+  document.addEventListener('astro:page-load', onLoad);
+  if (document.readyState !== 'loading') onLoad();
+</script>

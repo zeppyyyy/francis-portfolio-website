@@ -1,0 +1,143 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import PageHeader from '../../components/PageHeader.astro';
+
+const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+// A white logo (white on transparent, with "white" in its file name) is shown whole on a dark panel; any other picture fills the space.
+const isLogo = (cover?: string) => Boolean(cover && cover.includes('/project_logos/') && /white/i.test(cover));
+---
+<Base title="Projects" description="Case studies: what I built, how, and what it produced.">
+  <div class="container-page !max-w-none w-full md:w-[80%] pt-12 md:pt-16 pb-24">
+    <PageHeader title="Projects" line="Case studies with the problem, the decisions, and the results." />
+
+    <!-- The picture of the selected project on the left; the list of projects on the right. The first project is selected when the page opens. -->
+    <div class="mt-10 grid items-start gap-8 md:grid-cols-2 md:gap-14">
+      <div class="stage" aria-hidden="true">
+        {projects.map((p, i) => {
+          const logo = isLogo(p.data.cover), bg = logo ? (p.data.coverBg ?? '#000000') : undefined;
+          return (
+            <figure class:list={['panel', logo && 'is-logo', i === 0 && 'is-active']} data-panel style={bg ? `background-color:${bg}` : undefined}>
+              {p.data.cover
+                ? <img src={p.data.cover} alt="" loading={i === 0 ? 'eager' : 'lazy'} class:list={[logo ? 'object-contain p-[18%]' : 'object-cover']} />
+                : <span class="panel-empty todo">TODO: screenshot</span>}
+            </figure>
+          );
+        })}
+      </div>
+
+      <ol class="list" data-proj-list>
+        {projects.map((p, i) => {
+          const { title, summary, metric, link, category, status } = p.data; // a title is shown as unfinished only while it still starts with TODO
+          const eyebrow = [category, status].filter(Boolean).join(' · ');
+          return (
+            <li class="row-item">
+              <a href={link ?? `/work/${p.id}`} target={link ? '_blank' : undefined} rel={link ? 'noopener' : undefined}
+                 class:list={['row', i === 0 && 'is-selected']} data-row aria-current={i === 0 ? 'true' : undefined}>
+                <svg class="row-arrow" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <span class="row-main">
+                  {eyebrow && <span class="row-eyebrow">{eyebrow}</span>}
+                  <span class:list={['row-title', /^todo/i.test(title) && 'todo']}>{title}{link && <span class="row-out" aria-hidden="true"> ↗</span>}</span>
+                  <span class="row-more"><span class="row-more-inner">
+                    <span class="row-summary">{summary}</span>
+                    <span class="row-metric"><b>{metric.value}</b> {metric.label}</span>
+                  </span></span>
+                </span>
+                <span class="row-index" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  </div>
+</Base>
+
+<style>
+  /* ---------- the picture on the left ---------- */
+  .stage { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-ui); border: 1px solid var(--divider); background: var(--surface); }
+  @media (min-width: 768px) { .stage { position: sticky; top: 3rem; } }
+  /* Pictures sit stacked and hidden. The frame itself never moves or changes size, so the edges of the picture are never seen: pictures cross-fade
+     inside it, and only what is INSIDE the frame zooms in, around its centre. A logo (which sits on a solid panel) grows from a little small to
+     its size; a full picture, which has no spare edge to show, grows from its size to slightly larger. The old one keeps growing as it fades. */
+  .panel { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; opacity: 0; --from: 1; --to: 1.09; }
+  .panel.is-logo { --from: 0.84; --to: 1; }
+  .panel img { width: 100%; height: 100%; display: block; transform: scale(var(--from)); transform-origin: 50% 50%; }
+  .panel.is-active { opacity: 1; z-index: 2; transition: opacity 560ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .panel.is-active img { transform: scale(var(--to)); transition: transform 900ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .panel.is-leaving { opacity: 0; z-index: 1; transition: opacity 480ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .panel.is-leaving img { transform: scale(calc(var(--to) * 1.14)); transition: transform 700ms cubic-bezier(0.3, 0, 0.5, 1); }
+  .panel-empty { font-size: var(--text-small); }
+
+  /* ---------- the list on the right: one column, one row per project, a line between ---------- */
+  .list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--divider); }
+  .row-item { border-bottom: 1px solid var(--divider); }
+  .row { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.35rem 0.25rem 1.35rem 2.1rem; color: var(--muted); text-decoration: none; transition: color 350ms ease-out; outline: none; }
+  .row.is-selected, .row:focus-visible { color: var(--text); }
+  .row:hover:not(.is-selected) { color: color-mix(in srgb, var(--text) 72%, var(--muted)); } /* a hint that it can be clicked; only a click selects it */
+  .row:focus-visible { outline: 1px dashed var(--divider); outline-offset: -4px; }
+  /* the arrow marks the selected project: it slides into the space kept for it on the left, so the title never moves */
+  .row-arrow { position: absolute; left: 0.35rem; top: 1.62rem; opacity: 0; transform: translateX(-12px); transition: opacity 300ms ease-out, transform 550ms cubic-bezier(0.22, 1, 0.36, 1); color: var(--text); }
+  .row.is-selected .row-arrow { opacity: 1; transform: none; }
+  .row-main { display: flex; min-width: 0; flex-direction: column; }
+  .row-eyebrow { font-size: var(--text-caption); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .row-title { margin-top: 0.15rem; font-size: calc(var(--text-h3) * 1.18); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+  .row-out { color: var(--muted); font-weight: 400; }
+  .row-index { flex: none; font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 0.04em; color: var(--muted); padding-top: 0.2rem; font-variant-numeric: tabular-nums; opacity: 0.7; }
+  /* the selected row opens to show what the project is (a smooth grow, not a jump) */
+  .row-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 550ms cubic-bezier(0.22, 1, 0.36, 1), opacity 450ms ease-out; }
+  .row.is-selected .row-more { grid-template-rows: 1fr; opacity: 1; }
+  .row-more-inner { overflow: hidden; min-height: 0; }
+  .row-summary { display: block; padding-top: 0.55rem; font-size: var(--text-body); line-height: 1.5; color: var(--muted); }
+  .row-metric { display: block; margin-top: 0.7rem; font-size: var(--text-small); color: var(--muted); }
+  .row-metric b { color: var(--text); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) {
+    .panel.is-active, .panel.is-active img, .panel.is-leaving, .panel.is-leaving img, .row, .row-arrow, .row-more { transition: none; }
+  }
+</style>
+
+<script>
+  import { zoomOpen } from '../../scripts/zoomOpen';
+
+  // Only a CLICK chooses a project: the arrow moves to it, its row opens, and its picture zooms in on the left. Pointing at a row or tabbing to it
+  // changes nothing but the brightness of its text, so the picture never changes by accident. Clicking the project that is already chosen opens it.
+  function start() {
+    const list = document.querySelector<HTMLElement>('[data-proj-list]');
+    if (!list) return;
+    const rows = [...list.querySelectorAll<HTMLAnchorElement>('[data-row]')];
+    const panels = [...document.querySelectorAll<HTMLElement>('[data-panel]')];
+    let selected = 0;
+    const timers = new WeakMap<HTMLElement, number>();
+
+    function choose(i: number) {
+      const old = panels[selected], next = panels[i];
+      if (old !== next) {
+        clearTimeout(timers.get(old)); clearTimeout(timers.get(next));
+        old.classList.remove('is-active'); old.classList.add('is-leaving');
+        timers.set(old, window.setTimeout(() => old.classList.remove('is-leaving'), 760)); // back to hidden once it has faded
+        next.classList.remove('is-leaving'); void next.offsetWidth; // start from the hidden, small state
+        next.classList.add('is-active');
+      }
+      selected = i;
+      rows.forEach((r, k) => { r.classList.toggle('is-selected', k === i); if (k === i) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current'); });
+    }
+
+    rows.forEach((row, i) => {
+      row.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; // leave "open in a new tab" alone
+        if (i !== selected) { e.preventDefault(); choose(i); return; } // the first click selects
+        // a click on the chosen project opens it by zooming into its picture
+        const href = row.getAttribute('href') ?? '';
+        if (href.startsWith('/') && !row.target) {
+          e.preventDefault();
+          zoomOpen({ href, from: document.querySelector<HTMLElement>('.stage')!, zoom: panels[i] });
+        }
+      });
+      row.addEventListener('keydown', (e) => {
+        const next = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : -1;
+        if (next >= 0 && next < rows.length) { e.preventDefault(); rows[next].focus(); }
+      });
+    });
+  }
+  document.addEventListener('astro:page-load', start);
+</script>

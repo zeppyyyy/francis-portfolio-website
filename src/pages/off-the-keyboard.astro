@@ -1,0 +1,33 @@
+---
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import PageHeader from '../components/PageHeader.astro';
+
+const items = (await getCollection('interests')).sort((a, b) => a.data.order - b.data.order);
+---
+<Base title="Off the keyboard" description="What I do away from the screen.">
+  <div class="container-page !max-w-none w-full md:w-[80%] pt-12 md:pt-16 pb-24">
+    <PageHeader title="Off the keyboard" />
+
+    <!-- Same layout as the Lab: 4 columns, the 5th tile spans two. Just pictures, square corners, normal light/dark theme.
+         A tile shows the first photo of its interest; without a photo it is a blank tile. -->
+    <ul class="mt-10 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {items.map((i, n) => {
+        const photo = i.data.photos[0];
+        const wide = n === 4; // row 2: columns 1-2 merged
+        return (
+          <li data-reveal class={wide ? 'lg:col-span-2' : ''}>
+            <div role="img" aria-label={i.data.title}
+              class:list={['group relative block aspect-[4/5] overflow-hidden rounded-none bg-surface shadow-card transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-card-hover', { 'lg:aspect-[33/20]': wide }]}>
+              {photo && (
+                <Image src={photo.src} alt="" widths={[480, 800, 1100]} sizes="(min-width: 1024px) 440px, (min-width: 640px) 45vw, 92vw"
+                  class="h-full w-full object-cover transition-[scale] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]" />
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+</Base>

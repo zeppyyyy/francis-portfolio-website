@@ -1,0 +1,42 @@
+---
+import { lensOptions } from '../data/profile';
+const { name = 'lens' } = Astro.props as { name?: string };
+---
+<fieldset class="lens-control inline-flex rounded-full bg-surface p-1 max-w-full overflow-x-auto" data-lens-control>
+  <legend class="sr-only">Show projects by role</legend>
+  {lensOptions.map((o, i) => (
+    <label class="relative">
+      <input type="radio" name={name} value={o.id} checked={i === 0} class="peer sr-only" />
+      <span class="inline-flex items-center justify-center min-h-11 px-4 rounded-full text-small text-muted cursor-pointer transition-colors duration-150 peer-checked:bg-bg peer-checked:text-text peer-checked:font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-accent peer-focus-visible:outline-offset-2">{o.label}</span>
+    </label>
+  ))}
+</fieldset>
+
+<script>
+  // Reorders (Home, limit 3) or filters (Work index) the project list by role lens.
+  function setup() {
+    document.querySelectorAll<HTMLElement>('[data-lens-control]').forEach((control) => {
+      if (control.dataset.bound) return;
+      control.dataset.bound = '1';
+      const list = document.querySelector<HTMLElement>('[data-project-list]');
+      if (!list) return;
+      const mode = list.dataset.mode ?? 'reorder';
+      const limit = Number(list.dataset.limit ?? 3);
+      const items = Array.from(list.querySelectorAll<HTMLElement>('[data-project]'));
+
+      const apply = (lens: string) => {
+        const matches = (el: HTMLElement) => lens === 'all' || el.dataset.lenses!.split(' ').includes(lens);
+        const byOrder = (a: HTMLElement, b: HTMLElement) => Number(a.dataset.order) - Number(b.dataset.order);
+        const sorted = [...items].sort((a, b) => Number(matches(b)) - Number(matches(a)) || byOrder(a, b));
+        sorted.forEach((el, i) => {
+          list.appendChild(el);
+          el.hidden = mode === 'filter' ? !matches(el) : i >= limit;
+        });
+      };
+
+      control.addEventListener('change', (e) => apply((e.target as HTMLInputElement).value));
+    });
+  }
+  setup();
+  document.addEventListener('astro:page-load', setup);
+</script>

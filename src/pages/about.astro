@@ -1,0 +1,37 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import PageHeader from '../components/PageHeader.astro';
+import SectionHeader from '../components/SectionHeader.astro';
+import Timeline from '../components/Timeline.astro';
+
+const experience = (await getCollection('experience')).sort((a, b) => a.data.order - b.data.order);
+---
+<Base title="About" description="Who I am, what I work with, and where I have worked.">
+  <div class="container-page pt-12 md:pt-16 pb-24">
+    <PageHeader title="About" />
+
+    <section class="mt-10 grid gap-10 md:grid-cols-[1fr_240px] md:gap-16 items-start" data-reveal>
+      <div class="prose-width">
+        <p class="todo">TODO: A short personal story, three or four lines. Where you started, what you build, what you care about.</p>
+        <h2 class="text-h3 font-semibold mt-8">Current focus</h2>
+        <p class="todo mt-2">TODO: One or two sentences on what you are working on now.</p>
+      </div>
+      <!-- TODO: replace with a real photo: <Image src={photo} alt="Francis Robles" /> from src/assets -->
+      <div class="aspect-[4/5] rounded-[var(--radius-ui)] bg-surface flex items-center justify-center text-small todo" role="img" aria-label="Photo placeholder">TODO: photo</div>
+    </section>
+
+    <p class="mt-12" data-reveal>
+      <a class="link inline-flex min-h-11 items-center" href="/stack">See everything I work with →</a>
+    </p>
+
+    <div class="section pt-0"></div>
+
+    <section aria-labelledby="timeline" data-reveal>
+      <SectionHeader title="Timeline" />
+      <Timeline items={experience} />
+    </section>
+
+
+  </div>
+</Base>

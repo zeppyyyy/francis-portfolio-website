@@ -1,0 +1,8 @@
+group: "Frontend"
+items:
+  - { name: "React" }
+  - { name: "Vue" }
+  - { name: "Tailwind" }
+  - { name: "Bootstrap" }
+  - { name: "Flutter" }
+order: 2

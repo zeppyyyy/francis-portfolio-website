@@ -1,0 +1,67 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import { profile } from '../data/profile';
+
+const { title, description = `${profile.name}, ${profile.title.toLowerCase()}.`, forceTheme: askedTheme, square } = Astro.props as { title?: string; description?: string; forceTheme?: 'dark' | 'light'; square?: boolean };
+// Every page except the landing page is always dark (black). The landing page follows the visitor's own light or dark choice.
+const forceTheme = askedTheme ?? (Astro.url.pathname === '/' ? undefined : 'dark');
+const fullTitle = title ? `${title} · ${profile.name}` : `${profile.name} · ${profile.title}`;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="en" data-force-theme={forceTheme} data-square={square ? '' : undefined}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <!-- TODO: og:image (added with the Open Graph image task) -->
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline>
+      // Pick the theme before first paint, and again for every page we navigate to.
+      // A page can force one (the Lab is always dark). Leaving it brings back the visitor's own choice.
+      (function () {
+        function saved() {
+          var t; try { t = localStorage.getItem('theme'); } catch (e) {}
+          return t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        }
+        var root = document.documentElement;
+        root.dataset.theme = root.dataset.forceTheme || saved();
+        document.addEventListener('astro:before-swap', function (e) {
+          var next = e.newDocument.documentElement;
+          next.dataset.theme = next.dataset.forceTheme || saved();
+        });
+      })();
+    </script>
+    <ClientRouter />
+  </head>
+  <body class="relative min-h-screen flex flex-col">
+    <div class="corner-dots" aria-hidden="true"></div>
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:bg-bg focus:px-3 focus:py-2 link">Skip to content</a>
+    <Header />
+    <div class="md:pl-48 flex-1 flex flex-col">
+      <main id="main" class="flex-1"><slot /></main>
+    </div>
+    <script>
+      // Scroll reveal, once per element. Skipped under reduced motion.
+      function reveal() {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+        document.documentElement.classList.add('js-reveal');
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-visible'); io.unobserve(e.target); } });
+        }, { rootMargin: '0px 0px -8% 0px' });
+        document.querySelectorAll('[data-reveal]').forEach((el) => io.observe(el));
+      }
+      reveal();
+      document.addEventListener('astro:page-load', reveal);
+    </script>
+  </body>
+</html>

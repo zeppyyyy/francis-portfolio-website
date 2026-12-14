@@ -1,0 +1,42 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import ProjectRow from '../components/ProjectRow.astro';
+import { profile } from '../data/profile';
+
+const top = (await getCollection('projects', (p) => p.data.featured)).sort((a, b) => a.data.order - b.data.order).slice(0, 3);
+const skills = (await getCollection('skills')).sort((a, b) => a.data.order - b.data.order);
+const stack = skills.flatMap((g) => g.data.items.map((i) => i.name)).slice(0, 10);
+---
+<Base title="Recruiter view" description="A one-screen summary of Francis Robles.">
+  <div class="container-page pt-12 md:pt-16 pb-24">
+    <header data-reveal>
+      <h1 class="text-h1 font-bold tracking-tight leading-tight">{profile.name}</h1>
+      <p class="text-h3 text-muted font-medium mt-1">{profile.title}</p>
+      <p class:list={['mt-4 prose-width', !profile.statement && 'todo']}>{profile.statement ?? 'TODO: Two-sentence summary of what you do and the results you produce.'}</p>
+    </header>
+
+    <section class="mt-10" aria-labelledby="top-work" data-reveal>
+      <h2 id="top-work" class="text-h3 font-semibold mb-2">Top projects</h2>
+      <ul class="border-y border-divider">{top.map((p) => <ProjectRow project={p} />)}</ul>
+    </section>
+
+    <dl class="mt-10 grid gap-8 sm:grid-cols-2" data-reveal>
+      <div>
+        <dt class="text-caption text-muted">Stack</dt>
+        <dd class="mt-1">{stack.join(', ')}</dd>
+      </div>
+      <div>
+        <dt class="text-caption text-muted">Availability</dt>
+        <dd class:list={['mt-1', !profile.availability && 'todo']}>{profile.availability ?? 'TODO'}</dd>
+      </div>
+    </dl>
+
+    <p class="mt-10 flex flex-wrap items-center gap-6" data-reveal>
+      {profile.links.resume
+        ? <a class="btn-primary" href={profile.links.resume} download>Download resume</a>
+        : <span class="todo">Resume (TODO: set links.resume in src/data/profile.ts)</span>}
+      <a class="link" href={`mailto:${profile.email}`}>{profile.email}</a>
+    </p>
+  </div>
+</Base>

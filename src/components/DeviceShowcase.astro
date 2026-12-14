@@ -1,0 +1,90 @@
+---
+// A MacBook and an iPhone, drawn in CSS so they stay sharp at any size. Each shows its screenshot when one is set
+// (a path in /public, e.g. /projects/visionix-mac.png) and a clearly marked placeholder until then.
+// Corner radii scale with the device width (cqw), so the proportions match the real hardware at every size.
+const { title, mac, phone } = Astro.props as { title: string; mac?: string; phone?: string };
+---
+<figure class="showcase" aria-label={`${title} on Mac and iPhone`}>
+  <div class="mac">
+    <div class="mac-lid">
+      <span class="mac-camera" aria-hidden="true"></span>
+      <div class="mac-screen">
+        {mac
+          ? <img src={mac} alt={`${title} on a Mac`} loading="lazy" decoding="async" />
+          : <div class="screen-empty"><span class="todo">TODO: Mac screenshot</span><small>16:10, e.g. 2880 × 1800</small></div>}
+      </div>
+    </div>
+    <div class="mac-base" aria-hidden="true"></div>
+  </div>
+
+  <div class="phone-wrap">
+  <div class="phone">
+    <span class="phone-button phone-button-action" aria-hidden="true"></span>
+    <span class="phone-button phone-button-up" aria-hidden="true"></span>
+    <span class="phone-button phone-button-down" aria-hidden="true"></span>
+    <span class="phone-button phone-button-power" aria-hidden="true"></span>
+    <div class="phone-screen">
+      <span class="phone-island" aria-hidden="true"></span>
+      {phone
+        ? <img src={phone} alt={`${title} on an iPhone`} loading="lazy" decoding="async" />
+        : <div class="screen-empty"><span class="todo">TODO: iPhone screenshot</span><small>9:19.5, e.g. 1290 × 2796</small></div>}
+    </div>
+  </div>
+  </div>
+</figure>
+
+<style>
+  .showcase { position: relative; container-type: inline-size; margin: 0; padding-bottom: 3cqw; }
+
+  /* ---------- MacBook ---------- */
+  .mac { width: 84%; }
+  .mac-lid {
+    position: relative;
+    padding: 1.5cqw 1.5cqw 1.7cqw;
+    background: #0d0d0f;
+    border-radius: 2.4cqw 2.4cqw 0.5cqw 0.5cqw;
+    box-shadow: 0 0 0 0.12cqw #3a3a3d inset, 0 3cqw 6cqw -2cqw rgb(0 0 0 / 0.35), 0 0.6cqw 1.6cqw rgb(0 0 0 / 0.18);
+  }
+  .mac-camera { position: absolute; top: 0.62cqw; left: 50%; width: 0.55cqw; height: 0.55cqw; translate: -50% 0; border-radius: 50%; background: #1b1b2a; box-shadow: 0 0 0 0.12cqw #26262c inset; }
+  .mac-screen { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 0.7cqw; background: #000; }
+  .mac-base {
+    position: relative; height: 1.5cqw; width: 112%; margin-left: -6%;
+    background: linear-gradient(#e3e3e6, #c4c4c9 70%, #a9a9ae);
+    border-radius: 0 0 2.2cqw 2.2cqw / 0 0 1.2cqw 1.2cqw;
+    box-shadow: 0 1.2cqw 2.4cqw -0.8cqw rgb(0 0 0 / 0.3);
+  }
+  .mac-base::after { content: ''; position: absolute; top: 0; left: 50%; width: 13%; height: 0.55cqw; translate: -50% 0; background: linear-gradient(#a9a9ae, #c9c9ce); border-radius: 0 0 0.9cqw 0.9cqw; }
+
+  /* ---------- iPhone ---------- */
+  /* cqw only measures an ancestor container, so the wrapper is the container and the phone measures against it. */
+  .phone-wrap { position: absolute; right: 1.5cqw; bottom: 0; width: 19%; aspect-ratio: 9 / 19.5; container-type: inline-size; }
+  .phone {
+    width: 100%; height: 100%;
+    padding: 3.1cqw;                       /* the frame, relative to the phone's width */
+    background: #1c1c1e;
+    border-radius: 17cqw;
+    box-shadow: 0 0 0 0.5cqw #4a4a4e inset, 0 0 0 0.6cqw #0a0a0b, 0 9cqw 14cqw -4cqw rgb(0 0 0 / 0.45), 0 2cqw 5cqw rgb(0 0 0 / 0.25);
+  }
+  .phone-screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 13.9cqw; background: #000; }
+  .phone-island { position: absolute; z-index: 2; top: 3.4cqw; left: 50%; width: 29cqw; height: 8.4cqw; translate: -50% 0; border-radius: 99px; background: #000; }
+  .phone-button { position: absolute; width: 1.2cqw; background: #2a2a2d; border-radius: 0.6cqw; }
+  .phone-button-action { left: -1cqw; top: 17%; height: 3.5%; }
+  .phone-button-up { left: -1cqw; top: 24%; height: 7%; }
+  .phone-button-down { left: -1cqw; top: 33%; height: 7%; }
+  .phone-button-power { right: -1cqw; top: 29%; height: 11%; }
+
+  /* ---------- screens ---------- */
+  img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .screen-empty {
+    display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 0.4em; padding: 1em; text-align: center;
+    background: linear-gradient(160deg, var(--surface), var(--raised));
+    color: var(--muted); font-size: 0.8125rem;
+  }
+  .screen-empty small { font-size: 0.6875rem; opacity: 0.8; }
+  .phone .screen-empty { font-size: 0.6875rem; padding-top: 3.2rem; }
+  @media (max-width: 640px) {
+    .phone-wrap { width: 27%; }
+    .phone .screen-empty { font-size: 0.5rem; padding: 2rem 0.25rem 0; }
+    .phone .screen-empty small { display: none; }
+  }
+</style>

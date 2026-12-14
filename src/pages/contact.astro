@@ -1,0 +1,125 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHeader from '../components/PageHeader.astro';
+import LinkRow from '../components/LinkRow.astro';
+import { profile } from '../data/profile';
+
+const ready = Boolean(profile.formEndpoint);
+const field = 'mt-1 w-full min-h-11 rounded-[var(--radius-ui)] border border-divider bg-bg px-3 py-2 text-body';
+---
+<Base title="Contact" description="Get in touch with Francis Robles.">
+  <div class="container-page neutral-focus pt-12 md:pt-16 pb-24">
+    <PageHeader title="Contact" line="The fastest way is email." />
+
+    <dl class="mt-10 grid gap-6 text-body sm:grid-cols-2 prose-width" data-reveal>
+      <div>
+        <dt class="text-caption text-muted">Email</dt>
+        <dd class="mt-1 flex flex-wrap items-center gap-x-4">
+          <a class="link-neutral" href={`mailto:${profile.email}`}>{profile.email}</a>
+          <button type="button" class="copy-btn" data-copy={profile.email}>Copy</button>
+          <span class="sr-only" role="status" data-copy-status></span>
+        </dd>
+      </div>
+    </dl>
+
+    <div class="mt-6"><LinkRow neutral hideContact hideResume icons /></div>
+
+    <section class="section" aria-labelledby="form-title" data-reveal>
+      <h2 id="form-title" class="text-h2 font-semibold tracking-tight">Send a message</h2>
+      <form method="post" action={profile.formEndpoint ?? undefined} class="mt-6 prose-width space-y-5" novalidate data-form data-endpoint={profile.formEndpoint ?? ''}>
+        <div>
+          <label class="block text-small" for="f-name">Name</label>
+          <input id="f-name" class={field} type="text" name="name" autocomplete="name" required aria-describedby="e-name" />
+          <p id="e-name" class="field-error" hidden></p>
+        </div>
+        <div>
+          <label class="block text-small" for="f-email">Email</label>
+          <input id="f-email" class={field} type="email" name="email" autocomplete="email" required aria-describedby="e-email" />
+          <p id="e-email" class="field-error" hidden></p>
+        </div>
+        <div>
+          <label class="block text-small" for="f-message">Message</label>
+          <textarea id="f-message" class={field} name="message" rows="5" required aria-describedby="e-message"></textarea>
+          <p id="e-message" class="field-error" hidden></p>
+        </div>
+        <!-- Honeypot: hidden from people, bots fill it in. -->
+        <div class="sr-only" aria-hidden="true">
+          <label>Leave this empty <input type="text" name="company" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        {profile.turnstileSiteKey && <div class="cf-turnstile" data-sitekey={profile.turnstileSiteKey}></div>}
+        <div class="flex flex-wrap items-center gap-4">
+          <button type="submit" class="btn-neutral" disabled={!ready} data-send>Send</button>
+          {!ready && <span class="todo text-small">TODO: add the contact form endpoint in the admin (Site details) to enable the form.</span>}
+        </div>
+        <p class="form-note" role="status" data-note hidden></p>
+      </form>
+      {profile.turnstileSiteKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+    </section>
+  </div>
+</Base>
+
+<style is:global>
+  .copy-btn { min-height: 44px; padding: 0 0.75rem; font: inherit; font-size: var(--text-small); color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--divider); text-underline-offset: 4px; }
+  .copy-btn:hover { color: var(--text); }
+  .field-error { margin-top: 0.35rem; font-size: var(--text-small); color: #b3261e; }
+  :root[data-theme='dark'] .field-error { color: #ff8a80; }
+  input[aria-invalid='true'], textarea[aria-invalid='true'] { border-color: #b3261e; }
+  :root[data-theme='dark'] input[aria-invalid='true'], :root[data-theme='dark'] textarea[aria-invalid='true'] { border-color: #ff8a80; }
+  .form-note { font-size: var(--text-small); padding: 0.75rem 1rem; border: 1px solid var(--divider); border-radius: var(--radius-ui); background: var(--surface); }
+  .form-note.is-error { border-color: #b3261e; }
+</style>
+
+<script>
+  function setup() {
+    // Copy the email address, with spoken and visible confirmation.
+    document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      const say = btn.parentElement!.querySelector<HTMLElement>('[data-copy-status]');
+      btn.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(btn.dataset.copy!); btn.textContent = 'Copied'; if (say) say.textContent = 'Email address copied'; }
+        catch { btn.textContent = 'Press Ctrl+C'; if (say) say.textContent = 'Could not copy. Select the address and copy it.'; }
+        setTimeout(() => { btn.textContent = 'Copy'; if (say) say.textContent = ''; }, 2200);
+      });
+    });
+
+    const form = document.querySelector<HTMLFormElement>('[data-form]');
+    if (!form || form.dataset.bound) return;
+    form.dataset.bound = '1';
+    const endpoint = form.dataset.endpoint!;
+    const send = form.querySelector<HTMLButtonElement>('[data-send]')!;
+    const note = form.querySelector<HTMLElement>('[data-note]')!;
+    const fields = ['name', 'email', 'message'] as const;
+    const problem = (name: string, v: string) => {
+      if (!v.trim()) return name === 'email' ? 'Please enter your email address.' : name === 'name' ? 'Please tell me your name.' : 'Please write a message.';
+      if (name === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())) return 'That does not look like an email address.';
+      return '';
+    };
+    const show = (name: string, msg: string) => {
+      const input = form.elements.namedItem(name) as HTMLInputElement, err = form.querySelector<HTMLElement>('#e-' + name)!;
+      err.hidden = !msg; err.textContent = msg; if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+    };
+    fields.forEach((n) => { const i = form.elements.namedItem(n) as HTMLInputElement; i.addEventListener('blur', () => show(n, problem(n, i.value))); i.addEventListener('input', () => i.hasAttribute('aria-invalid') && show(n, problem(n, i.value))); });
+    const say = (msg: string, error = false) => { note.hidden = false; note.textContent = msg; note.classList.toggle('is-error', error); note.setAttribute('role', error ? 'alert' : 'status'); };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!endpoint) { say('The form is not connected yet. Please email me directly instead.', true); return; }
+      let firstBad: HTMLInputElement | null = null;
+      fields.forEach((n) => { const i = form.elements.namedItem(n) as HTMLInputElement, m = problem(n, i.value); show(n, m); if (m && !firstBad) firstBad = i; });
+      if (firstBad) { (firstBad as HTMLInputElement).focus(); return; }
+      if ((form.elements.namedItem('company') as HTMLInputElement).value) return; // a bot filled the hidden field: pretend nothing happened
+      send.disabled = true; const label = send.textContent; send.textContent = 'Sending…'; note.hidden = true;
+      try {
+        const res = await fetch(endpoint, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+        if (!res.ok) throw new Error(String(res.status));
+        form.reset(); fields.forEach((n) => show(n, ''));
+        say('Thanks, your message was sent. I will reply by email.');
+      } catch {
+        say('Sorry, your message could not be sent. Please try again, or email me directly.', true);
+      } finally { send.disabled = false; send.textContent = label; }
+    });
+  }
+  setup();
+  document.addEventListener('astro:page-load', setup);
+</script>

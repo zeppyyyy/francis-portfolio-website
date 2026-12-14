@@ -1,0 +1,8 @@
+name: "AWS Certified Cloud Practitioner"
+issuer: "Amazon Web Services"
+date: "2026"
+credentialId: "TODO"
+level: "Foundational"
+icon: "cloud"
+category: "Cloud"
+order: 8

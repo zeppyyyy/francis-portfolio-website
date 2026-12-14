@@ -1,0 +1,32 @@
+---
+// Monochrome provider logos. NVIDIA and Anthropic come from simple-icons (inlined, follows text color).
+// AWS is not in that set, so it uses the two PNGs in public/logos.
+import { existsSync } from 'node:fs';
+import Icon from './Icon.astro';
+import { siNvidia, siAnthropic } from 'simple-icons';
+
+const { issuer, fallbackIcon, size = 24 } = Astro.props as { issuer: string; fallbackIcon?: string; size?: number };
+const icons: Record<string, { path: string; title: string }> = { NVIDIA: siNvidia, Anthropic: siAnthropic };
+const icon = icons[issuer];
+// Brand colors. NVIDIA green is from simple-icons. Anthropic uses the Claude coral (the library lists near-black).
+const brand: Record<string, string> = { NVIDIA: '#76B900', Anthropic: '#D97757' };
+const color = brand[issuer] ?? 'currentColor';
+// AWS ships as two raster files: dark text for light mode, white text for dark mode (public/logos).
+const awsLight = '/logos/AWSLOGOBLACK.png';
+const awsDark = '/logos/AWSLOGOWHITE.png';
+// Pearson uses its own teal logo file, which works on light and dark backgrounds.
+const pearsonFile = '/logos/pearsonlogo.png';
+const hasPearson = issuer === 'Pearson' && existsSync('public' + pearsonFile);
+const hasAws = issuer === 'Amazon Web Services' && existsSync('public' + awsLight) && existsSync('public' + awsDark);
+---
+{icon && (
+  <svg viewBox="0 0 24 24" role="img" aria-label={icon.title} style={`height:${size}px`} class="w-auto" fill={color}><path d={icon.path} /></svg>
+)}
+{hasAws && (
+  <>
+    <img src={awsLight} alt="Amazon Web Services" style={`height:${size}px`} class="logo-light w-auto" loading="lazy" />
+    <img src={awsDark} alt="" aria-hidden="true" style={`height:${size}px`} class="logo-dark w-auto" loading="lazy" />
+  </>
+)}
+{hasPearson && <img src={pearsonFile} alt="Pearson" style={`height:${size}px`} class="w-auto" loading="lazy" />}
+{!icon && !hasAws && !hasPearson && fallbackIcon && <Icon name={fallbackIcon} size={size} />}

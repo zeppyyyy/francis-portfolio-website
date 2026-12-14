@@ -1,0 +1,31 @@
+---
+import { readFileSync } from 'node:fs';
+import { siGithub } from 'simple-icons';
+import { profile } from '../data/profile';
+// icons: show each link as an icon (Phosphor, inlined at build time) instead of text. The label stays as the accessible name.
+const { neutral = false, hideContact = false, hideResume = false, icons = false } = Astro.props as { neutral?: boolean; hideContact?: boolean; hideResume?: boolean; icons?: boolean };
+const cls = neutral ? 'link-neutral' : 'link';
+// GitHub: the official mark from simple-icons. LinkedIn is no longer in simple-icons, so it uses Phosphor's solid LinkedIn logo.
+const svg = (file: string) => readFileSync(`node_modules/@phosphor-icons/core/assets/${file === 'linkedin-logo' ? 'fill' : 'regular'}/${file}${file === 'linkedin-logo' ? '-fill' : ''}.svg`, 'utf8').replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>[\s\S]*$/, '');
+const items = [
+  ...(hideResume ? [] : [{ label: 'Resume', href: profile.links.resume, icon: 'file-text' }]),
+  { label: 'GitHub', href: profile.links.github, icon: 'github-logo' },
+  { label: 'LinkedIn', href: profile.links.linkedin, icon: 'linkedin-logo' },
+  ...(hideContact ? [] : [{ label: 'Contact', href: '/contact', icon: 'envelope-simple' }]),
+];
+---
+<ul class:list={['flex flex-wrap text-small', icons ? 'gap-x-2' : 'gap-x-6']}>
+  {items.map((i) => (
+    <li>
+      {i.href
+        ? <a href={i.href} aria-label={icons ? i.label : undefined} title={icons ? i.label : undefined} class={`${cls} min-h-11 inline-flex items-center ${icons ? 'min-w-11 justify-center' : ''}`} {...(i.href.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {})}>
+            {icons
+              ? (i.icon === 'github-logo'
+                ? <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d={siGithub.path} /></svg>
+                : <svg viewBox="0 0 256 256" width="26" height="26" fill="currentColor" aria-hidden="true" set:html={svg(i.icon)} />)
+              : i.label}
+          </a>
+        : <span class="todo min-h-11 inline-flex items-center" title="TODO: add this link in the admin (Site details)">{i.label} (TODO)</span>}
+    </li>
+  ))}
+</ul>

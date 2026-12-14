@@ -1,0 +1,6 @@
+name: "AWS Community Builders"
+line: "AWS program for builders who share what they learn with others."
+url: "https://builder.aws.com/community/community-builders"
+logo: ../../assets/communities/aws.png
+logoAlt: "AWS logo"
+order: 3

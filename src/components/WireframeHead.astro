@@ -1,0 +1,314 @@
+---
+// A 3D wireframe head, built from maths alone (no model file, no 3D library): a face with eyes, nose and mouth, and hair that falls to both
+// sides. It is a canvas that fills whatever box you put it in, with a transparent background, so it sits on top of the page's own black.
+// Drag it (mouse or finger) to turn it; left alone it turns slowly by itself. How it is made is described in the comments of the script.
+---
+<div class="wf-head" tabindex="0" role="img" aria-label="An interactive 3D wireframe of a head with hair falling to both sides. Drag to turn it, or use the left and right arrow keys.">
+  <canvas data-wf-canvas></canvas>
+</div>
+
+<style>
+  .wf-head { position: relative; width: 100%; height: 100%; min-height: 12rem; outline: none; cursor: grab; }
+  .wf-head:active { cursor: grabbing; }
+  .wf-head:focus-visible { outline: 1px dashed rgb(255 255 255 / 0.5); outline-offset: 4px; }
+  /* transparent background; pan-y lets a finger still scroll the page up and down, while sideways drags turn the head */
+  .wf-head canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; touch-action: pan-y; filter: drop-shadow(0 0 5px rgb(255 255 255 / 0.28)); }
+</style>
+
+<script>
+  // ============================================================================================================================
+  // 1. THE SHAPE: a stack of rings
+  //    Imagine slicing the head into horizontal rings, from the crown (top) down to the bottom of the bust. Each ring is a closed loop
+  //    of points at angle phi around the vertical axis (phi = 0 is straight ahead, the face).
+  //      x = rx(y) * sin(phi)        z = rz(y) * cos(phi)        y = height of the ring
+  //    rx(y) and rz(y) are the half-width and half-depth of the head at height y. They come from a handful of control points, joined with a
+  //    smooth curve, and together they are the silhouette: round skull, tapering jaw, narrow neck, shoulders that flare wide and shallow.
+  // ============================================================================================================================
+  const PROFILE: [number, number, number][] = [ // [height y, half-width rx, half-depth rz]
+    // The head: 2.1 tall from crown to chin, 1.4 wide, 1.85 deep (front to back), the proportions of a real head. Then a thick neck and shoulders.
+    [1.25, 0.00, 0.00], [1.18, 0.30, 0.38], [1.02, 0.52, 0.66], [0.75, 0.64, 0.86], [0.45, 0.70, 0.93], [0.15, 0.70, 0.92],
+    [-0.10, 0.68, 0.86], [-0.40, 0.62, 0.74], [-0.65, 0.53, 0.56], [-0.85, 0.38, 0.40], [-0.97, 0.40, 0.38],
+    [-1.20, 0.44, 0.40], [-1.40, 0.58, 0.46], [-1.55, 0.95, 0.52], [-1.70, 1.30, 0.60], [-1.80, 1.45, 0.66],
+  ];
+  const ROWS = 84, COLS = 96; // rings, and points per ring
+  const SKIN_RING_EVERY = 2, SKIN_MERIDIAN_EVERY = 4, HAIR_RING_EVERY = 9; // how often a ring and a vertical line of skin, and a ring across the hair, is drawn (the shape itself is built from every row)
+
+  // Smooth curve through the control points: a cubic Hermite spline (a Catmull-Rom curve), so the silhouette has no kinks.
+  function profile(y: number): [number, number] {
+    const P = PROFILE;
+    let i = 0;
+    while (i < P.length - 2 && y < P[i + 1][0]) i++; // P runs from the top down, so y falls between P[i] and P[i + 1]
+    const a = P[Math.max(i - 1, 0)], b = P[i], c = P[i + 1], d = P[Math.min(i + 2, P.length - 1)];
+    const H = c[0] - b[0]; // the (negative) height of this segment
+    const t = Math.min(Math.max((y - b[0]) / H, 0), 1), t2 = t * t, t3 = t2 * t;
+    const out: number[] = [];
+    for (const k of [1, 2]) {
+      const slopeB = (c[k] - a[k]) / (c[0] - a[0] || 1), slopeC = (d[k] - b[k]) / (d[0] - b[0] || 1); // how fast the value changes at each end
+      out.push((2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * slopeB * H + (-2 * t3 + 3 * t2) * c[k] + (t3 - t2) * slopeC * H);
+    }
+    return [Math.max(out[0], 0), Math.max(out[1], 0)];
+  }
+
+  // ============================================================================================================================
+  // 2. THE FACE: bumps and dents added to the front of the shape
+  //    A "feature" is a smooth hill (or pit, if its height is negative) of the shape  A * exp(-(((x - cx)/sx)^2 + ((y - cy)/sy)^2)),
+  //    a bell curve in the face's own width and height. Added to the depth z at that spot, it pushes the surface out (nose, brow, cheekbones,
+  //    lips, chin) or in (eye sockets, the line of the mouth). It fades in over the front of the head only (see "facing" below).
+  // ============================================================================================================================
+  //                    centre x, centre y, width sx, height sy, push A (negative = dent)
+  const FEATURES: [number, number, number, number, number][] = [
+    [0.00, 0.04, 0.08, 0.24, 0.40],    // nose bridge and ridge
+    [0.00, -0.21, 0.11, 0.08, 0.19],   // nose tip
+    [0.12, -0.18, 0.055, 0.055, 0.08], [-0.12, -0.18, 0.055, 0.055, 0.08], // the wings of the nose
+    [0.065, -0.235, 0.03, 0.03, -0.05], [-0.065, -0.235, 0.03, 0.03, -0.05], // the nostrils
+    [0.00, -0.345, 0.035, 0.07, -0.03], // the groove under the nose
+    [0.00, 0.30, 0.52, 0.075, 0.14],   // heavy brow ridge, a wide low band
+    [0.27, 0.19, 0.12, 0.08, -0.15], [-0.27, 0.19, 0.12, 0.08, -0.15], // eye sockets
+    [0.27, 0.19, 0.07, 0.05, 0.075], [-0.27, 0.19, 0.07, 0.05, 0.075], // the eyeballs, sitting in them
+    [0.27, 0.262, 0.11, 0.032, 0.04], [-0.27, 0.262, 0.11, 0.032, 0.04], // the fold of the upper eyelid
+    [0.46, -0.05, 0.15, 0.13, 0.085], [-0.46, -0.05, 0.15, 0.13, 0.085], // cheekbones
+    [0.21, -0.31, 0.035, 0.14, -0.03], [-0.21, -0.31, 0.035, 0.14, -0.03], // smile lines from nose to mouth
+    [0.00, -0.49, 0.19, 0.05, 0.075],  // lips, thinner
+    [0.00, -0.52, 0.17, 0.016, -0.04], // the line where the lips meet
+    [0.17, -0.52, 0.03, 0.04, -0.04], [-0.17, -0.52, 0.03, 0.04, -0.04], // corners of the mouth
+    [0.00, -0.615, 0.15, 0.05, -0.05], // dip under the lower lip
+    [0.00, -0.78, 0.21, 0.11, 0.14],   // a broad chin
+    [0.47, -0.52, 0.11, 0.15, 0.085], [-0.47, -0.52, 0.11, 0.15, 0.085],   // the angle of the jaw, strong and square
+    [0.60, 0.32, 0.10, 0.18, -0.03], [-0.60, 0.32, 0.10, 0.18, -0.03],     // temples
+    [0.00, -1.12, 0.07, 0.08, 0.07],   // Adam's apple
+    [0.19, -1.17, 0.07, 0.20, 0.035], [-0.19, -1.17, 0.07, 0.20, 0.035],   // the neck muscles
+    [0.00, -1.55, 0.06, 0.04, -0.03],  // the notch at the base of the neck
+    [0.36, -1.60, 0.30, 0.05, 0.05], [-0.36, -1.60, 0.30, 0.05, 0.05],     // collarbones
+  ];
+    const EARS = { y: -0.02, z: -0.08, sy: 0.17, sz: 0.15, push: 0.14 }; // ears stand out sideways, so they add to x, not z
+
+  const smoothstep = (a: number, b: number, v: number) => { const t = Math.min(Math.max((v - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+  // ============================================================================================================================
+  // 3. THE HAIR: strands that part in the middle and fall to both sides
+  //    The hair is a second skin laid just above the first. Every column of the head (every angle phi) gets one strand that starts at the crown
+  //    and runs down the head until it reaches that angle's "hair end" height. That height is what gives the hairstyle its shape:
+  //      straight ahead (the forehead)  ->  a hairline high on the forehead
+  //      a little to each side           ->  the hair drops, step by step, into a curtain that frames the face
+  //      the sides and the back          ->  it hangs below the ears, longer still at the nape
+  //    The strand is held off the scalp by a thickness that grows toward the tips, so the hair flares out a little as it falls. The one column
+  //    straight ahead is left bare: that is the parting, and the strands on either side lean away from it.
+  // ============================================================================================================================
+  const HAIRLINE = 0.55, CURTAIN = -0.2, SIDE_END = 0.14, NAPE = -0.5; // a short cut: sideburns, ears showing, a tidy nape
+  function hairEnd(phi: number): number { // the lowest height the strand at angle phi reaches
+    let a = Math.abs(((phi + Math.PI) % (Math.PI * 2)) - Math.PI); // angle from straight ahead, 0 to pi
+    if (a < 0.42) return HAIRLINE;
+    if (a < 1.0) return lerp(HAIRLINE, CURTAIN, smoothstep(0.42, 1.0, a));
+    if (a < 2.1) return lerp(CURTAIN, SIDE_END, smoothstep(1.0, 2.1, a));
+    return lerp(SIDE_END, NAPE, smoothstep(2.1, Math.PI, a));
+  }
+
+  // Everything that is drawn is one long list of points; the lists below say which points to join.
+  //   [0, N)       the skin       [N, 2N)   the hair       [2N, ...)   small details on the face: eyes, brows, mouth
+  const N = ROWS * COLS;
+  function buildMesh() {
+    const top = PROFILE[0][0], bottom = PROFILE[PROFILE.length - 1][0];
+    const pts: number[] = new Array(N * 6).fill(0); // x, y, z for the skin, then the hair
+    const covered = new Uint8Array(N); // 1 where hair lies over the skin there
+    const rowY = (r: number) => top + ((bottom - top) * r) / (ROWS - 1);
+
+    // the height of the skin's front surface at a point (x, y): used to lay detail lines right on the face
+    const frontZ = (x: number, y: number) => {
+      const [rx, rz] = profile(y), s = Math.min(Math.max(x / (rx || 1), -1), 1), co = Math.sqrt(1 - s * s);
+      let z = rz * co, push = 0;
+      for (const [fx, fy, sx, sy, A] of FEATURES) push += A * Math.exp(-(((x - fx) / sx) ** 2 + ((y - fy) / sy) ** 2));
+      return z + push * smoothstep(0.1, 0.75, co);
+    };
+
+    for (let r = 0; r < ROWS; r++) {
+      const y = rowY(r), [rx, rz] = profile(y);
+      for (let c = 0; c < COLS; c++) {
+        const phi = (c / COLS) * Math.PI * 2, s = Math.sin(phi), co = Math.cos(phi);
+        let x = rx * s, z = rz * co;
+        const facing = smoothstep(0.1, 0.75, co); // 0 at the sides and back, 1 straight ahead
+        if (facing > 0) {
+          let push = 0;
+          for (const [fx, fy, sx, sy, A] of FEATURES) push += A * Math.exp(-(((x - fx) / sx) ** 2 + ((y - fy) / sy) ** 2));
+          z += push * facing;
+        }
+        const side = smoothstep(0.55, 0.95, Math.abs(s)); // 1 over each ear
+        if (side > 0) x += Math.sign(s) * side * EARS.push * Math.exp(-(((y - EARS.y) / EARS.sy) ** 2 + ((z - EARS.z) / EARS.sz) ** 2));
+        const i = r * COLS + c;
+        pts[i * 3] = x; pts[i * 3 + 1] = y; pts[i * 3 + 2] = z;
+
+        // the hair above it: the same spot, pushed outward by the hair's thickness
+        const hangs = smoothstep(0.35, -0.55, y) * smoothstep(0.3, 0.9, Math.abs(s)); // how far down the side curtain this is
+        const thick = 0.04 + 0.025 * smoothstep(0.7, 1.2, y) + 0.035 * hangs;        // short hair: close to the head, a little fuller on top
+        const ho = Math.hypot(x, z) + 0.04, wave = 0.012 * Math.sin(y * 17 + c * 0.9); // a faint ripple, so the strands are not ruler-straight
+        const lean = Math.sign(s) * 0.035 * smoothstep(0.1, 0.5, Math.abs(s)) * smoothstep(1.2, 0.5, y); // strands lean away from the parting
+        const j = (N + i) * 3;
+        pts[j] = x + (x / ho) * (thick + wave) + lean; pts[j + 1] = y; pts[j + 2] = z + (z / ho) * (thick + wave);
+        covered[i] = y > hairEnd(phi) && !(c === 0) ? 1 : 0; // column 0, straight ahead, stays bare: the parting
+      }
+    }
+
+    // Small details laid on the face as lines, so it reads as a person: irises, pupils, eyebrows, the line of the mouth.
+    const details: number[][] = []; // each is a list of point indexes (a polyline), pointing into pts
+    const add = (poly: [number, number, number][]) => { const idx: number[] = []; poly.forEach((p) => { idx.push(pts.length / 3); pts.push(p[0], p[1], p[2]); }); details.push(idx); };
+    for (const side of [1, -1]) {
+      const cx = 0.27 * side, cy = 0.19;
+      for (const [rad, pupil] of [[0.058, false], [0.02, true]] as [number, boolean][]) { // iris, then pupil
+        const ring: [number, number, number][] = [];
+        for (let k = 0; k <= 16; k++) { const a = (k / 16) * Math.PI * 2, x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad * 0.9; ring.push([x, y, frontZ(x, y) + (pupil ? 0.02 : 0.012)]); }
+        add(ring);
+      }
+      const brow: [number, number, number][] = []; // an arched eyebrow
+      for (let k = 0; k <= 10; k++) { const u = k / 10, x = cx + (u - 0.5) * 0.3 * (side), y = 0.35 + 0.035 * Math.sin(u * Math.PI) - 0.02 * (side > 0 ? u : 1 - u) * 0.6; brow.push([x, y, frontZ(x, y) + 0.014]); }
+      add(brow);
+    }
+    const mouth: [number, number, number][] = [];
+    for (let k = 0; k <= 16; k++) { const u = k / 16 * 2 - 1, x = u * 0.19, y = -0.52 + 0.012 * u * u; mouth.push([x, y, frontZ(x, y) + 0.012]); }
+    add(mouth);
+
+    return { pts: new Float32Array(pts), covered, details, rowY };
+  }
+
+  // ============================================================================================================================
+  // 4. SEEING IT: turn, then flatten with perspective
+  //    Turn each point about the vertical axis by yaw, then tip it about the horizontal axis by pitch:
+  //      x1 =  x cos(yaw) + z sin(yaw)         z1 = -x sin(yaw) + z cos(yaw)
+  //      y2 =  y cos(pitch) - z1 sin(pitch)    z2 =  y sin(pitch) + z1 cos(pitch)
+  //    Then perspective: nearer points are drawn larger.   k = F / (F - z2);   screen = centre + (x1, -y2) * k * unit.
+  //    Lines on the near side of the head are drawn bright, and lines on the far side faint, so you can read the depth of the grid.
+  //    A line at angle phi faces you when cos(phi + yaw) > 0.
+  //    Where the hair covers the scalp, the scalp's own lines are left out: the strands take their place.
+  // ============================================================================================================================
+  const FOCAL = 10, TOP = 1.25, BOTTOM = -1.8, MID = (TOP + BOTTOM) / 2, HEIGHT = TOP - BOTTOM + 0.15, HALF_WIDTH = 1.45;
+  const PIVOT = 0.1; // the height the head nods about: the middle of the head, so tilting looks like a person looking up or down
+  const LINE = '255 255 255', NEAR_ALPHA = 0.75, FAR_ALPHA = 0.2; // pure white; 0.75 on the near side as asked, fainter on the far side
+
+  let teardown: (() => void) | null = null;
+
+  function start() {
+    teardown?.(); teardown = null;
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-wf-canvas]');
+    if (!canvas) return;
+    const box = canvas.parentElement as HTMLElement, ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const mesh = buildMesh(), COUNT = mesh.pts.length / 3;
+    const px = new Float32Array(COUNT), py = new Float32Array(COUNT);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // 5. MOVING IT: a target the head glides toward
+    //    Dragging moves the TARGET angles; the angles actually drawn chase the target a fraction of the way each frame:
+    //      angle += (target - angle) * (1 - e^(-k * dt))
+    //    That is a linear interpolation whose step is scaled by the frame time, so it feels the same at 60 and 144 frames a second. The
+    //    nearer it gets, the smaller the steps, which is why the head eases to a soft stop. On release, the drag's speed is kept and
+    //    decays, so the head carries on a little further before settling. When nobody is touching it, the target drifts on slowly.
+    // ------------------------------------------------------------------------------------------------------------------------
+    let yaw = reduced ? -0.5 : 0.6, targetYaw = yaw, pitch = 0, targetPitch = pitch, velocity = 0;
+    let dragging = false, idleFor = 0, lastX = 0, lastY = 0, lastT = 0;
+    const EASE = 9, AUTO_SPEED = 0.22, PITCH_LIMIT = 0.32; // a nod of about 18 degrees either way, as far as a person would look
+
+    const onDown = (e: PointerEvent) => { dragging = true; velocity = 0; lastX = e.clientX; lastY = e.clientY; lastT = e.timeStamp; box.setPointerCapture(e.pointerId); };
+    const onMove = (e: PointerEvent) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY, dt = Math.max(e.timeStamp - lastT, 1) / 1000;
+      targetYaw += dx * 0.009;
+      if (e.pointerType === 'mouse') targetPitch = Math.min(Math.max(targetPitch + dy * 0.006, -PITCH_LIMIT), PITCH_LIMIT);
+      velocity = (dx * 0.009) / dt * 0.5 + velocity * 0.5; // a smoothed speed (radians a second), kept for the glide after release
+      lastX = e.clientX; lastY = e.clientY; lastT = e.timeStamp;
+    };
+    const onUp = () => { if (!dragging) return; dragging = false; idleFor = 0; targetYaw += Math.min(Math.max(velocity, -9), 9) * 0.12; }; // a little extra push
+    const onKey = (e: KeyboardEvent) => {
+      const step = e.key === 'ArrowLeft' ? -0.35 : e.key === 'ArrowRight' ? 0.35 : 0;
+      if (step) { e.preventDefault(); targetYaw += step; idleFor = 0; }
+    };
+    box.addEventListener('pointerdown', onDown); box.addEventListener('pointermove', onMove);
+    box.addEventListener('pointerup', onUp); box.addEventListener('pointercancel', onUp); box.addEventListener('keydown', onKey);
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // 6. SIZE: the canvas follows its box
+    //    The canvas is as many device pixels as its box (so lines stay crisp on sharp screens). "unit" is how many pixels one unit of the
+    //    model is: chosen so the whole bust fits both the height and the width of the box. The same unit scales x and y, so a resize
+    //    never stretches or squashes the head. It is re-worked every time the box changes size.
+    // ------------------------------------------------------------------------------------------------------------------------
+    let w = 0, h = 0, unit = 1, dpr = 1;
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = box.clientWidth; h = box.clientHeight;
+      canvas.width = Math.max(1, Math.round(w * dpr)); canvas.height = Math.max(1, Math.round(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      unit = Math.min((h * 0.92) / HEIGHT, (w * 0.9) / (HALF_WIDTH * 2));
+      draw();
+    };
+    const ro = new ResizeObserver(resize); ro.observe(box);
+
+    function draw() {
+      if (!w || !h) return;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cx0 = w / 2, cy0 = h / 2;
+      for (let i = 0; i < COUNT; i++) {
+        const x = mesh.pts[i * 3], y = mesh.pts[i * 3 + 1] - PIVOT, z = mesh.pts[i * 3 + 2];
+        const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp, k = FOCAL / (FOCAL - z2);
+        px[i] = cx0 + x1 * k * unit; py[i] = cy0 - (y2 + PIVOT - MID) * k * unit;
+      }
+      ctx.clearRect(0, 0, w, h); // clear to transparent, never to a colour
+      ctx.lineWidth = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const near = new Path2D(), far = new Path2D();
+      const seg = (a: number, b: number, phi: number) => {
+        const path = Math.cos(phi + yaw) > 0 ? near : far;
+        path.moveTo(px[a], py[a]); path.lineTo(px[b], py[b]);
+      };
+      const TAU = Math.PI * 2, cov = mesh.covered;
+
+      for (let r = 0; r < ROWS; r += SKIN_RING_EVERY) { // skin: the rings
+        for (let c = 0; c < COLS; c++) {
+          const a = r * COLS + c, b = r * COLS + ((c + 1) % COLS);
+          if (cov[a] && cov[b]) continue;
+          seg(a, b, ((c + 0.5) / COLS) * TAU);
+        }
+      }
+      for (let c = 0; c < COLS; c += SKIN_MERIDIAN_EVERY) { // skin: the vertical lines (and the bare parting, at column 0)
+        for (let r = 0; r < ROWS - 1; r++) { const a = r * COLS + c, b = (r + 1) * COLS + c; if (!(cov[a] && cov[b])) seg(a, b, (c / COLS) * TAU); }
+      }
+      for (let c = 1; c < COLS; c++) { // hair: one strand per column, from the crown to its tip
+        for (let r = 0; r < ROWS - 1; r++) { const a = r * COLS + c, b = (r + 1) * COLS + c; if (cov[a] && cov[b]) seg(N + a, N + b, (c / COLS) * TAU); }
+      }
+      for (let r = 3; r < ROWS - 1; r += HAIR_RING_EVERY) { // hair: a few bands across the strands, so they hold together as a mass
+        for (let c = 1; c < COLS - 1; c++) { const a = r * COLS + c, b = r * COLS + c + 1; if (cov[a] && cov[b]) seg(N + a, N + b, ((c + 0.5) / COLS) * TAU); }
+      }
+      for (const poly of mesh.details) { // the face: irises, pupils, brows, mouth (all on the front, so they are near whenever the face is toward you)
+        const path = Math.cos(yaw) > 0.05 ? near : far;
+        path.moveTo(px[poly[0]], py[poly[0]]);
+        for (let k = 1; k < poly.length; k++) path.lineTo(px[poly[k]], py[poly[k]]);
+      }
+      ctx.strokeStyle = 'rgb(' + LINE + ' / ' + FAR_ALPHA + ')'; ctx.stroke(far);
+      ctx.strokeStyle = 'rgb(' + LINE + ' / ' + NEAR_ALPHA + ')'; ctx.stroke(near);
+    }
+
+    // The loop. Paused while the head is off screen or the tab is hidden, so it costs nothing then.
+    let raf = 0, last = performance.now(), visible = true;
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      if (!visible) { last = now; return; }
+      const dt = Math.min((now - last) / 1000, 0.05); last = now;
+      if (!dragging && !reduced) {
+        idleFor += dt;
+        const drift = smoothstep(1.2, 3.2, idleFor); // after a moment of stillness the slow turn eases back in, rather than starting with a jerk
+        targetYaw += AUTO_SPEED * dt * drift;
+        targetPitch += (0 - targetPitch) * (1 - Math.exp(-dt * 0.8)); // and the tilt settles back toward level
+      }
+      const k = 1 - Math.exp(-EASE * dt);
+      yaw += (targetYaw - yaw) * k; pitch += (targetPitch - pitch) * k;
+      draw();
+    };
+    raf = requestAnimationFrame(frame);
+    const io = new IntersectionObserver((es) => { visible = es[0].isIntersecting; }, { threshold: 0 }); io.observe(box);
+
+    teardown = () => {
+      cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
+      box.removeEventListener('pointerdown', onDown); box.removeEventListener('pointermove', onMove);
+      box.removeEventListener('pointerup', onUp); box.removeEventListener('pointercancel', onUp); box.removeEventListener('keydown', onKey);
+    };
+  }
+
+  document.addEventListener('astro:page-load', start);
+  document.addEventListener('astro:before-swap', () => { teardown?.(); teardown = null; });
+</script>

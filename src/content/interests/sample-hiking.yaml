@@ -1,0 +1,15 @@
+# SAMPLE ENTRY for previewing the animations. All photos and numbers are fake. Delete this file
+# and the sample-*.jpg files in src/assets/interests when you add real interests.
+title: "Sample: Hiking"
+line: "Sample text. Replace with one short, specific sentence."
+photos:
+  - { src: ../../assets/interests/sample-1.jpg, alt: "Sample placeholder photo 1" }
+  - { src: ../../assets/interests/sample-2.jpg, alt: "Sample placeholder photo 2" }
+  - { src: ../../assets/interests/sample-3.jpg, alt: "Sample placeholder photo 3" }
+stats:
+  - { value: 12, label: "sample peaks" }
+  - { value: 140, unit: "km", label: "sample distance" }
+visual: elevation
+elevation: [120, 260, 220, 540, 480, 860, 1180, 1500, 1320, 900]
+order: 0
+placeholder: true

@@ -1,0 +1,65 @@
+---
+title: "Visionix"
+summary: "Real-time accident detection and emergency alerts from CCTV feeds, trained on custom Philippine datasets."
+metric: { value: "88%", label: "detection accuracy" }
+lenses: [ai, ml]
+category: "Computer vision"
+featured: true
+order: 1
+role: "Fullstack engineer and researcher"
+stack: ["React", "TypeScript", "Python", "PostgreSQL", "YOLO26", "CUDA", "AWS (S3, KVS)"]
+results:
+  - { value: "88%", label: "detection accuracy" }
+  - { value: "89%", label: "less time to verify an incident than manual monitoring" }
+  - { value: "71%", label: "potential faster detection and emergency notification" }
+  - { value: "6", label: "puroks (monitoring zones) tested" }
+cover: /images/project_logos/visionix_logo_white.png
+placeholder: true
+---
+
+## Overview
+
+Visionix is an AI-powered accident detection and emergency alert system built for a barangay in Baliwag, Bulacan. It analyzes live CCTV/RTSP feeds to spot vehicular accidents, tries to identify the vehicles involved, and sends a verified alert to a web dashboard and a Progressive Web App (PWA) for operators and emergency responders.
+
+The detection model is fine-tuned for Philippine roads and the vehicles that are common on them: jeepneys, tricycles, motorcycles and e-bikes. Visionix was developed as a research study.
+
+## Problem
+
+CCTV in many local government units is passive. It records, and people watch several feeds at once. That leads to late recognition, missed accidents, operator fatigue and a slower response.
+
+A preliminary interview with the barangay official who monitors the CCTV in Barangay Bagong Nayon showed the same pattern. Accidents become known only when a witness reports them. Tanods then go to confirm, and no application or automated system receives or verifies reports. The most common incidents there are side-swipe collisions involving e-bikes. The value of automation is a shorter time between an incident and a verified alert, and preserved video evidence.
+
+Earlier CCTV accident-detection work mostly ran on pre-recorded datasets, only detected without alerting anyone, or had no automated verification such as plate recognition. Visionix combines live detection, verification and alerting in one system.
+
+## My role
+
+Fullstack engineer and researcher. I built the technical side of Visionix end to end, and led the research and the work with the community.
+
+- **Model** I fine-tuned the detection model, and gathered the datasets it was trained on.
+- **Synthetic scenarios** I created accident scenarios from synthetic accident videos to fine-tune the model on situations that are rare in real footage.
+- **Architecture** I designed the system architecture.
+- **Research** I researched the problem and its background.
+- **Community** I communicated with the barangay captain.
+
+## Architecture
+
+Visionix is a hybrid edge–cloud system. Video ingestion, AI inference and continuous recording all run on a local edge processing unit, so live video is never streamed to the cloud. The cameras are IP cameras connected over PoE.
+
+Only verified alerts and a short clip of the incident leave the site. When an accident is verified, a 30-second clip is cut from the local recording and uploaded to a private Amazon S3 bucket, and the alert is pushed to the dashboard and the PWA. This keeps cloud costs low and protects privacy. Remote access to the dashboard goes through an outbound-only Cloudflare Tunnel, so the local network needs no open inbound ports or public IP address.
+
+TODO: Add the system architecture and hardware architecture diagrams.
+
+## Challenges
+
+- **Reliable detection in the real world** Poor light, occlusion, unstable cameras and weather all hurt accuracy, and international accident datasets do not represent Philippine roads, jeepneys, tricycles or e-bikes well.
+- **Plate recognition at a distance** With a 2 MP wide-angle camera, a standard Philippine plate seen from 10 meters is only about 40 pixels wide, which is not enough to read reliably.
+- **Blind spots** The system can only detect what a camera sees, so coverage gaps become missed accidents.
+- **Limited hardware and connectivity** Training needs a GPU, real-time inference on several streams needs a capable edge unit, and alerts depend on a stable connection.
+
+## Solutions
+
+- **Detection** The system detects accidents with a YOLO26 deep learning model fine-tuned on Philippine road scenes and local vehicle classes. Vehicle tracking and a check across consecutive frames filter out false positives before an alert is sent.
+- **Verification** Plate recognition (ALPR) and vehicle attributes support the operator's check. ALPR is a supplementary feature, so a failed plate read never blocks an alert.
+- **Hardware limits** Inference runs on the cameras' lower-resolution sub-streams at about 5 to 10 frames per second per camera, while the full-resolution streams are recorded without re-encoding. Model training and fine-tuning run on a GPU-backed cloud notebook, and the model is then exported and optimized for the local edge unit.
+- **Connectivity** Live video stays on the local network. Only alerts and short clips go over the internet, and failed uploads are queued and retried once the connection returns.
+

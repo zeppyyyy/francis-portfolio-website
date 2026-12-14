@@ -1,0 +1,135 @@
+---
+// Interactive architecture diagram. Built from real buttons (so it works with a keyboard and a screen reader) with connecting
+// lines drawn on top by a small script. Select a part to see what it is responsible for and what it talks to.
+// Columns run left to right on wide screens and top to bottom on phones. It renders nothing without parts.
+type Part = { name: string; role: string; layer: number; connectsTo: string[] };
+const { parts } = Astro.props as { parts: Part[] };
+const layers = [...new Set(parts.map((p) => p.layer))].sort((a, b) => a - b);
+const known = new Set(parts.map((p) => p.name));
+// Only keep connections to parts that exist, so a typo can never draw a line to nowhere.
+const data = parts.map((p) => ({ name: p.name, role: p.role, connectsTo: p.connectsTo.filter((n) => known.has(n) && n !== p.name) }));
+---
+{parts.length > 0 && (
+  <figure class="arch" data-arch>
+    <figcaption class="arch-caption">Architecture. Select a part to see how it fits.</figcaption>
+    <div class="arch-stage">
+      <svg class="arch-lines" aria-hidden="true" focusable="false">
+        <defs>
+          <marker id="arch-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 8 4 0 8z" fill="currentColor" />
+          </marker>
+        </defs>
+      </svg>
+      {layers.map((layer) => (
+        <div class="arch-col">
+          {parts.filter((p) => p.layer === layer).map((p) => (
+            <button type="button" class="arch-node" data-name={p.name} aria-pressed="false">{p.name}</button>
+          ))}
+        </div>
+      ))}
+    </div>
+    <div class="arch-panel" aria-live="polite">
+      <p class="arch-hint">Select a part above.</p>
+    </div>
+    <script type="application/json" data-arch-data set:html={JSON.stringify(data)} />
+  </figure>
+)}
+
+<style is:global>
+  .arch { margin: 0; }
+  .arch-caption { font-size: var(--text-caption); color: var(--muted); margin-bottom: 1rem; }
+  .arch-stage { position: relative; display: flex; flex-direction: column; gap: 2.25rem; padding: 1.25rem; border: 1px solid var(--divider); border-radius: var(--radius-ui); background: var(--surface); }
+  .arch-col { position: relative; z-index: 1; display: flex; flex-flow: row wrap; justify-content: center; gap: 0.75rem; }
+  .arch-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; color: var(--muted); }
+  .arch-lines > path { fill: none; stroke: currentColor; stroke-width: 1.25; opacity: 0.45; transition: opacity 200ms ease-out, stroke-width 200ms ease-out; }
+  .arch-lines > path.on { opacity: 1; stroke-width: 2; color: var(--text); }
+  .arch-lines marker path { fill: currentColor; fill: context-stroke; stroke: none; opacity: 1; } /* solid arrowheads in the line's own colour */
+  .arch-node {
+    min-height: 44px; padding: 0.5rem 1rem; font: inherit; font-size: var(--text-small); text-align: center; color: var(--text);
+    background: var(--bg); border: 1px solid var(--divider); border-radius: var(--radius-ui); cursor: pointer;
+    transition: border-color 200ms ease-out, background-color 200ms ease-out, transform 200ms ease-out;
+  }
+  .arch-node:hover { border-color: var(--muted); }
+  .arch-node[aria-pressed='true'] { border-color: var(--text); background: var(--card); box-shadow: 0 0 0 1px var(--text); }
+  .arch-node.near { border-color: var(--muted); }
+  .arch-stage.has-selection .arch-node:not([aria-pressed='true']):not(.near) { opacity: 0.55; }
+  .arch-panel { margin-top: 1rem; min-height: 5.5rem; }
+  .arch-hint { color: var(--muted); font-size: var(--text-small); }
+  .arch-panel h3 { font-size: var(--text-h3); font-weight: 600; line-height: 1.3; }
+  .arch-panel p { margin-top: 0.35rem; max-width: var(--container-prose); }
+  .arch-panel .arch-links { color: var(--muted); font-size: var(--text-small); }
+  @media (min-width: 640px) {
+    .arch-stage { flex-direction: row; justify-content: space-between; align-items: stretch; padding: 1.5rem 1.75rem; }
+    .arch-col { flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: stretch; min-width: 7.5rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .arch-node, .arch-lines > path { transition: none; } }
+</style>
+
+<script>
+  function initArch(fig: HTMLElement) {
+    if (fig.dataset.bound) return;
+    fig.dataset.bound = '1';
+    const data: { name: string; role: string; connectsTo: string[] }[] = JSON.parse(fig.querySelector('[data-arch-data]')!.textContent || '[]');
+    const stage = fig.querySelector<HTMLElement>('.arch-stage')!;
+    const svg = fig.querySelector<SVGSVGElement>('.arch-lines')!;
+    const panel = fig.querySelector<HTMLElement>('.arch-panel')!;
+    const nodes = new Map(Array.from(fig.querySelectorAll<HTMLButtonElement>('.arch-node')).map((b) => [b.dataset.name!, b]));
+    const NS = 'http://www.w3.org/2000/svg';
+    const edges: { from: string; to: string; el: SVGPathElement }[] = [];
+    data.forEach((d) => d.connectsTo.forEach((to) => {
+      const el = document.createElementNS(NS, 'path');
+      el.setAttribute('marker-end', 'url(#arch-arrow)');
+      svg.appendChild(el);
+      edges.push({ from: d.name, to, el });
+    }));
+
+    // Draw each connection from the nearest sides of the two parts, as a gentle curve.
+    function layout() {
+      const base = stage.getBoundingClientRect();
+      const box = (n: string) => { const r = nodes.get(n)!.getBoundingClientRect(); return { l: r.left - base.left, r: r.right - base.left, t: r.top - base.top, b: r.bottom - base.top, cx: r.left - base.left + r.width / 2, cy: r.top - base.top + r.height / 2 }; };
+      edges.forEach(({ from, to, el }) => {
+        const a = box(from), b = box(to);
+        const horizontal = Math.abs(b.cx - a.cx) > Math.abs(b.cy - a.cy);
+        let d: string;
+        if (horizontal) {
+          const x1 = b.cx > a.cx ? a.r : a.l, x2 = b.cx > a.cx ? b.l - 6 : b.r + 6, m = (x1 + x2) / 2;
+          d = `M${x1} ${a.cy} C${m} ${a.cy} ${m} ${b.cy} ${x2} ${b.cy}`;
+        } else {
+          const y1 = b.cy > a.cy ? a.b : a.t, y2 = b.cy > a.cy ? b.t - 6 : b.b + 6, m = (y1 + y2) / 2;
+          d = `M${a.cx} ${y1} C${a.cx} ${m} ${b.cx} ${m} ${b.cx} ${y2}`;
+        }
+        el.setAttribute('d', d);
+      });
+    }
+
+    function select(name: string | null) {
+      nodes.forEach((b, n) => b.setAttribute('aria-pressed', String(n === name)));
+      stage.classList.toggle('has-selection', !!name);
+      const near = new Set<string>();
+      edges.forEach((e) => {
+        const on = !!name && (e.from === name || e.to === name);
+        e.el.classList.toggle('on', on);
+        if (on) { near.add(e.from); near.add(e.to); }
+      });
+      nodes.forEach((b, n) => b.classList.toggle('near', near.has(n) && n !== name));
+      if (!name) { panel.innerHTML = '<p class="arch-hint">Select a part above.</p>'; return; }
+      const d = data.find((x) => x.name === name)!;
+      const usedBy = data.filter((x) => x.connectsTo.includes(name)).map((x) => x.name);
+      panel.replaceChildren();
+      const h = document.createElement('h3'); h.textContent = d.name;
+      const p = document.createElement('p'); p.textContent = d.role;
+      panel.append(h, p);
+      const line = (label: string, list: string[]) => { if (!list.length) return; const q = document.createElement('p'); q.className = 'arch-links'; q.textContent = `${label}: ${list.join(', ')}`; panel.append(q); };
+      line('Talks to', d.connectsTo);
+      line('Used by', usedBy);
+    }
+
+    nodes.forEach((b, n) => b.addEventListener('click', () => select(b.getAttribute('aria-pressed') === 'true' ? null : n)));
+    fig.addEventListener('keydown', (e) => { if (e.key === 'Escape') select(null); });
+    new ResizeObserver(layout).observe(stage);
+    layout();
+  }
+  function setup() { document.querySelectorAll<HTMLElement>('[data-arch]').forEach(initArch); }
+  setup();
+  document.addEventListener('astro:page-load', setup);
+</script>

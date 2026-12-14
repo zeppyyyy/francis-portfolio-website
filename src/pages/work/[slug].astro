@@ -1,0 +1,102 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import ArchitectureDiagram from '../../components/ArchitectureDiagram.astro';
+import DeviceShowcase from '../../components/DeviceShowcase.astro';
+
+export async function getStaticPaths() {
+  const projects = await getCollection('projects');
+  return projects.map((project) => ({ params: { slug: project.id }, props: { project } }));
+}
+
+const { project } = Astro.props;
+const { title, summary, metric, role, stack, links, category, status, architecture, choices, link, placeholder, macScreenshot, phoneScreenshot, cover, coverBg, results } = project.data;
+const isLogo = Boolean(cover && cover.includes('/project_logos/') && /white/i.test(cover)); // only a white logo needs the dark panel
+// "88%" counts up as 0 to 88 with a "%" suffix. A value that is not a number (like "TODO") just shows as written.
+const count = (v: string) => { const m = /^(\d+(?:\.\d+)?)(.*)$/.exec(v.trim()); return m ? { n: m[1], suffix: m[2] || undefined } : { n: undefined, suffix: undefined }; };
+const { Content } = await render(project);
+const eyebrow = [category, status].filter(Boolean).join(' · ');
+// Quiet links, shown only when they exist: the live product, the demo, the source.
+const out = [
+  link && { label: 'Open', href: link },
+  links.demo && { label: 'Live demo', href: links.demo },
+  links.repo && { label: 'Source code', href: links.repo },
+].filter(Boolean) as { label: string; href: string }[];
+---
+<Base title={title} description={summary}>
+  <article class="container-page pt-12 md:pt-20 pb-24">
+    <a href="/work" class="text-small text-muted hover:text-text no-underline min-h-11 inline-flex items-center">← Projects</a>
+
+    <header class="mt-6 prose-width" data-reveal>
+      {eyebrow && <p class="text-caption uppercase tracking-widest text-muted">{eyebrow}</p>}
+      <h1 transition:name={`title-${project.id}`} class:list={['mt-2 text-h1 font-bold tracking-tight leading-tight', /^todo/i.test(title) && 'todo']}>{title}</h1>
+      <p class="mt-4 text-h3 text-muted leading-snug">{summary}</p>
+      {out.length > 0 && (
+        <p class="mt-5 flex flex-wrap gap-x-6 text-small">
+          {out.map((o) => <a class="link min-h-11 inline-flex items-center" href={o.href} target="_blank" rel="noopener">{o.label} ↗</a>)}
+        </p>
+      )}
+    </header>
+
+    {cover && (
+      <div transition:name={`cover-${project.id}`}
+        class:list={['mt-10 aspect-[16/9] overflow-hidden rounded-[var(--radius-ui)] border border-divider', isLogo && !coverBg && 'bg-black']} style={isLogo && coverBg ? `background-color:${coverBg}` : undefined}>
+        <img src={cover} alt={`${title} ${isLogo ? 'logo' : 'screenshot'}`} class:list={['h-full w-full', isLogo ? 'object-contain p-[12%]' : 'object-cover']} />
+      </div>
+    )}
+
+    <dl class="mt-10 grid gap-6 border-y border-divider py-6 sm:grid-cols-3 text-small" data-reveal>
+      <div>
+        <dt class="text-caption text-muted">Result</dt>
+        <dd class="mt-1"><span class="font-semibold">{metric.value}</span> <span class="text-muted">{metric.label}</span></dd>
+      </div>
+      <div>
+        <dt class="text-caption text-muted">Role</dt>
+        <dd class="mt-1">{role}</dd>
+      </div>
+      <div>
+        <dt class="text-caption text-muted">Stack</dt>
+        <dd class="mt-1">{stack.slice(0, 5).join(', ')}</dd>
+      </div>
+    </dl>
+
+    <div class="mt-12" data-reveal><DeviceShowcase title={title} mac={macScreenshot} phone={phoneScreenshot} /></div>
+
+    {architecture.length > 0 && <div class="mt-12" data-reveal><ArchitectureDiagram parts={architecture} /></div>}
+
+    {results.length > 0 && (
+      <section class="mt-12" aria-label="Key results" data-reveal>
+        <dl class="grid grid-cols-2 gap-x-6 gap-y-8 border-b border-divider pb-10 lg:grid-cols-4">
+          {results.map((r) => (
+            <div class="flex flex-col">
+              <dt class="order-2 mt-3 max-w-[18ch] text-small leading-snug text-muted">{r.label}</dt>
+              <dd class="order-1 text-[clamp(2.25rem,5vw,3.25rem)] font-semibold leading-none tracking-tight tabular-nums" style={`min-width:${r.value.length}ch`} data-count={count(r.value).n} data-suffix={count(r.value).suffix}>{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    )}
+
+    <div class="case-study story mt-12">
+      <Content />
+    </div>
+
+    {choices.length > 0 && (
+      <section class="mt-16 prose-width" aria-labelledby="choices" data-reveal>
+        <h2 id="choices" class="text-h2 font-semibold tracking-tight leading-tight">Technology choices</h2>
+        <dl class="mt-6 border-y border-divider">
+          {choices.map((c) => (
+            <div class="grid gap-1 border-t border-divider py-4 first:border-t-0 sm:grid-cols-[10rem_1fr] sm:gap-6">
+              <dt class="font-semibold">{c.tech}</dt>
+              <dd class="text-muted">{c.reason}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    )}
+  </article>
+</Base>
+
+<script>
+  import '../../scripts/countUp';
+</script>

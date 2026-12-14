@@ -1,0 +1,6 @@
+group: "Cloud / DevOps"
+items:
+  - { name: "AWS" }
+  - { name: "Kubernetes" }
+  - { name: "Docker" }
+order: 5

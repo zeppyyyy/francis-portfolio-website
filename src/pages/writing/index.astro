@@ -1,0 +1,69 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import PageHeader from '../../components/PageHeader.astro';
+
+const posts = (await getCollection('posts')).sort((a, b) => (b.data.date ?? '').localeCompare(a.data.date ?? ''));
+// About 200 words a minute. Drafts that are still placeholders show no reading time.
+const minutes = (body?: string) => Math.max(1, Math.ceil((body ?? '').split(/\s+/).filter(Boolean).length / 200));
+const topics = [...new Set(posts.flatMap((p) => p.data.topics))].filter((t) => t.toUpperCase() !== 'TODO').sort();
+const showFilter = posts.length >= 4 && topics.length >= 2; // filtering only earns its place with enough to filter
+---
+<Base title="Writing" description="Posts and short notes on what I am learning.">
+  <div class="container-page pt-12 md:pt-16 pb-24">
+    <PageHeader title="Writing" line="Posts and short things I learned." />
+
+    {showFilter && (
+      <div class="mt-10 flex flex-wrap gap-2" role="group" aria-label="Filter by topic" data-filter>
+        <button type="button" class="topic-chip" aria-pressed="true" data-topic="">All</button>
+        {topics.map((t) => <button type="button" class="topic-chip" aria-pressed="false" data-topic={t}>{t}</button>)}
+      </div>
+    )}
+
+    <ul class:list={[showFilter ? 'mt-6' : 'mt-12', 'border-y border-divider']} data-posts>
+      {posts.map((p) => (
+        <li class="border-t border-divider first:border-t-0" data-topics={p.data.topics.join('|')}>
+          <a href={`/writing/${p.id}`} class="group grid gap-1 py-5 sm:grid-cols-[1fr_auto] sm:gap-10 sm:items-baseline text-text no-underline">
+            <div>
+              <h3 class:list={['text-h3 font-semibold tracking-tight group-hover:text-accent transition-colors duration-150', p.data.placeholder && 'todo']}>{p.data.title}</h3>
+              <p class="text-muted mt-1 prose-width">{p.data.summary}</p>
+            </div>
+            <p class="text-small text-muted sm:text-right">
+              {p.data.date && <time>{p.data.date}</time>}
+              <span class="block">{p.data.topics.join(', ')}</span>
+              {!p.data.placeholder && <span class="block">{minutes(p.body)} min read</span>}
+            </p>
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p class="mt-6 hidden text-muted" data-empty role="status">No posts on that topic yet.</p>
+  </div>
+</Base>
+
+<style is:global>
+  .topic-chip { min-height: 44px; padding: 0 1rem; font: inherit; font-size: var(--text-small); color: var(--muted); background: transparent; border: 1px solid var(--divider); border-radius: 999px; cursor: pointer; transition: color 150ms ease-out, border-color 150ms ease-out, background-color 150ms ease-out; }
+  .topic-chip:hover { color: var(--text); border-color: var(--muted); }
+  .topic-chip[aria-pressed='true'] { color: var(--bg); background: var(--text); border-color: var(--text); }
+</style>
+
+<script>
+  function setup() {
+    const bar = document.querySelector<HTMLElement>('[data-filter]');
+    if (!bar || bar.dataset.bound) return;
+    bar.dataset.bound = '1';
+    const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-posts] > li'));
+    const empty = document.querySelector<HTMLElement>('[data-empty]')!;
+    bar.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.topic-chip');
+      if (!btn) return;
+      const topic = btn.dataset.topic!;
+      bar.querySelectorAll('.topic-chip').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      let shown = 0;
+      rows.forEach((r) => { const ok = !topic || r.dataset.topics!.split('|').includes(topic); r.hidden = !ok; if (ok) shown++; });
+      empty.classList.toggle('hidden', shown > 0);
+    });
+  }
+  setup();
+  document.addEventListener('astro:page-load', setup);
+</script>

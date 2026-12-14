@@ -1,0 +1,14 @@
+# SAMPLE VALUES for previewing the animations: the score, stats, and photos are fake.
+# Replace the line, score, stats, and photos with your own, and remove the word "sample" from the labels.
+title: "Badminton"
+line: "TODO: One short, specific sentence, e.g. your play style and how long you have played."
+photos:
+  - { src: ../../assets/interests/sample-2.jpg, alt: "Sample placeholder photo" }
+  - { src: ../../assets/interests/sample-3.jpg, alt: "Sample placeholder photo" }
+score: "21–19"
+stats:
+  - { value: 6, label: "sample years playing" }
+  - { value: 3, label: "sample tournaments" }
+visual: rally
+order: 1
+placeholder: true

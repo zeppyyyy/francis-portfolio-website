@@ -1,0 +1,50 @@
+---
+import { getCollection, render } from 'astro:content';
+import { Image } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+
+export async function getStaticPaths() {
+  const orgs = await getCollection('organizations');
+  return orgs.map((org) => ({ params: { slug: org.id }, props: { org } }));
+}
+
+const { org } = Astro.props;
+const { name, role, place, start, end, summary, metrics, cover, coverAlt, placeholder } = org.data;
+const { Content } = await render(org);
+const parts = (v: string) => ({ n: parseFloat(v.replace(/,/g, '')), suffix: v.replace(/^[\d.,]+/, '') });
+---
+<Base title={name} description={summary}>
+  <article class="container-page pt-12 md:pt-20 pb-24">
+    <a href="/leadership" class="text-small text-muted hover:text-text no-underline min-h-11 inline-flex items-center">← Leadership</a>
+
+    <header class="mt-6 prose-width">
+      <h1 class:list={['text-h1 font-bold tracking-tight leading-tight', placeholder && 'todo']}>{name}</h1>
+      <p class="mt-4 text-h3 text-muted leading-snug">{role}</p>
+      <p class="mt-1 text-small text-muted">{place} · {start} – {end}</p>
+    </header>
+
+    {cover && (
+      <figure class="mt-10">
+        <Image src={cover} alt={coverAlt} widths={[640, 960, 1400]} sizes="(min-width: 1024px) 912px, 94vw" class="w-full rounded-[var(--radius-ui)] object-cover object-[50%_30%] aspect-[16/9]" />
+      </figure>
+    )}
+
+    <dl class="mt-10 flex flex-wrap gap-x-12 gap-y-6 border-y border-divider py-8">
+      {metrics.map((m) => {
+        const p = parts(m.value);
+        return (
+          <div class="flex flex-col-reverse">
+            <dt class="mt-2 text-small text-muted">{m.label}</dt>
+            <dd class="text-h1 font-semibold tracking-tight tabular-nums leading-none" style={`font-family: var(--font-sans); text-transform: none; min-width:${m.value.length}ch`} data-count={Number.isNaN(p.n) ? undefined : p.n} data-suffix={p.suffix || undefined} data-count-group="leadership">{m.value}</dd>
+          </div>
+        );
+      })}
+    </dl>
+
+    <div class="case-study mt-10 prose-width"><Content /></div>
+  </article>
+</Base>
+
+<script>
+  import '../../scripts/countUp';
+</script>

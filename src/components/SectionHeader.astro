@@ -1,0 +1,10 @@
+---
+const { title, line, href, linkLabel = 'View all' } = Astro.props as { title: string; line?: string; href?: string; linkLabel?: string };
+---
+<div class="flex items-end justify-between gap-6 mb-8">
+  <div>
+    <h2 class="text-h2 font-semibold tracking-tight leading-tight">{title}</h2>
+    {line && <p class="text-muted mt-2 prose-width">{line}</p>}
+  </div>
+  {href && <a href={href} class="link text-small whitespace-nowrap min-h-11 inline-flex items-center">{linkLabel} →</a>}
+</div>

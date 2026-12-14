@@ -1,0 +1,15 @@
+---
+// Sidebar icon in two weights: a light outline, and a solid version for the active item.
+// Phosphor icons (MIT), inlined at build time. The two are stacked; CSS cross-fades between them (see Header.astro).
+import { readFileSync } from 'node:fs';
+
+const { name, filled = true } = Astro.props as { name: string; filled?: boolean };
+const dir = 'node_modules/@phosphor-icons/core/assets';
+const inner = (file: string) => readFileSync(`${dir}/${file}`, 'utf8').replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>[\s\S]*$/, '');
+const outline = inner(`regular/${name}.svg`);
+const solid = filled ? inner(`fill/${name}-fill.svg`) : '';
+---
+<span class="nav-icon" aria-hidden="true">
+  <svg class="ni-outline" viewBox="0 0 256 256" fill="currentColor" set:html={outline} />
+  {filled && <svg class="ni-fill" viewBox="0 0 256 256" fill="currentColor" set:html={solid} />}
+</span>
