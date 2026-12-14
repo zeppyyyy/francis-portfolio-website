@@ -1,67 +1,97 @@
 # Francis Robles: portfolio
 
-Astro + TypeScript + Tailwind. Static pages, almost no JavaScript. All content lives in `src/content` and `src/data/site.json`, so
-you can change it without touching components.
+The source of my personal portfolio site: a fast, static site built with Astro, TypeScript and Tailwind. Every page is generated at build time,
+all of the content lives in plain text files in the repository, and the only JavaScript that ships is for the interactions described below.
 
-## Everyday commands
+> This is a work in progress. A few entries are still marked `TODO`; they are placeholders for content I have not written yet, never made-up content.
+
+## What is in it
+
+- **A "second brain" on the landing page.** A force-directed graph, in the spirit of Obsidian, that connects my stack, projects, certifications,
+  communities, leadership and hobbies. It is built from the site's own content, so adding an entry adds a dot. Dots can be dragged; resting on one
+  opens a small card describing it; clicking one zooms into its page, which is loaded behind the dot so the arrival is seamless.
+- **Projects.** A list on one side and the selected project's picture on the other, with a smooth zoom between pictures. Opening a project zooms
+  into its picture. Each case study has headline numbers that count up, an interactive architecture diagram, MacBook and iPhone mockups for
+  screenshots, and a technology-choices section.
+- **Stack.** The technologies I work with, each with a short note on what it is and the projects that used it.
+- **Certifications, Leadership and About.** Credentials grouped by provider, a roadmap of the communities I help run, and a timeline.
+- **Lab.** Side projects and experiments as square picture cards. One entry hosts a live demo of the SVG goo filter behind the sidebar's liquid
+  navigation.
+- **Writing** and **Off the keyboard**, and a **Contact** page with a validated form that stays disabled until an endpoint is configured.
+- **Design.** A dark, Apple-inspired look with one accent colour, a sidebar with a liquid active marker, and page-wide type sizes and colours
+  defined once as variables. Motion respects `prefers-reduced-motion`, and the interactive pieces work with a keyboard and on touch screens.
+
+## Built with
+
+| | |
+|---|---|
+| Framework | [Astro](https://astro.build) 7, static output, view transitions |
+| Language | TypeScript (strict) |
+| Styling | Tailwind CSS 4, plus a few hand-written styles |
+| Content | Astro content collections with Zod schemas, MDX for long entries |
+| Graph | [D3](https://d3js.org) 7, loaded from a CDN only on the landing page |
+| Icons | Phosphor, Lucide and Simple Icons, inlined at build time |
+| Fonts | Geist, Geist Mono and Instrument Serif, self-hosted through Fontsource |
+
+There is no database, no server and no client framework.
+
+## Getting started
+
+You need Node.js 22 or newer.
+
+```bash
+git clone https://github.com/zeppyyyy/francis-portfolio-website.git
+cd francis-portfolio-website
+npm install
+npm run dev
+```
+
+The site is then at http://localhost:4321. Other commands:
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | The site, at http://localhost:4322 (use `-- --port 4322`) |
-| `npm run admin` | The private content admin (see below) |
-| `npm run build` | Type check, build, and verify the build contains no admin code |
+| `npm run dev` | Start the dev server with live reload |
+| `npm run build` | Type-check, then build the site into `dist/` |
+| `npm run preview` | Serve the built site locally |
 
-## Adding content without code: the local admin
+The build output is plain static files, so it can be hosted anywhere that serves static files. Set the real domain in `astro.config.mjs` (`site`) so
+the sitemap and canonical links are correct.
 
-```
-npm run admin
-```
-
-- **Editor:** http://localhost:4400/keystatic. Add, edit, and delete projects, writing, Lab entries, certifications,
-  organizations, communities, timeline, skills, and "Off the keyboard" interests. Upload images and your resume PDF here too.
-  **Site details** holds your name, statement, links, resume, and availability.
-- **Publish:** http://localhost:4401. Shows what changed and commits and pushes it with one click.
-- It runs on this computer only (`127.0.0.1`), so it needs no login. It is never part of the deployed site: it loads only when
-  `ADMIN=1`, and `npm run build` fails if any admin code reaches `dist/`.
-
-### One-time publishing setup (after you choose a host)
+## How it is organized
 
 ```
-git init
-git add -A
-git commit -m "Initial commit"
-git remote add origin <your GitHub repository URL>
-git push -u origin main
+src/
+  pages/          one file per page
+  components/     reusable pieces: the landing graph, the corner waves, a project cover, the social icons...
+  layouts/        the shared page frame, sidebar and theme handling
+  content/        the content, one file per entry, grouped by collection
+  content.config.ts   the shape of every collection (fields, optional fields)
+  data/           site.json, plus rules several pages share: how a cover is shown, how a logo is found, what feeds the graph
+  scripts/        behaviour shared by several pages: count-up numbers, opening a page from a picture or a dot
+  styles/global.css   design tokens (colours, type sizes, radii) and the few global styles
+public/           files served as they are: project logos, provider logos
 ```
 
-Connect the repository to Vercel, Netlify, or Cloudflare Pages (build command `npm run build`, output folder `dist`). From then on,
-**Publish** pushes your content and the host rebuilds the site in about a minute.
+## Working on the content
 
-## Where things are
+Content is plain text. Each entry in `src/content/<collection>/` is a `.mdx` file (front matter, then the write-up) or a `.yaml` file (data only).
+The fields a collection accepts are defined in `src/content.config.ts`, and the build fails with a clear message if a file does not fit.
 
-- `src/content/<collection>/` holds one file per entry. Entries with a long write-up are `.mdx`; data-only entries are `.yaml`.
-  The admin writes these files, and they are plain text, so editing them by hand also works.
-- `src/data/site.json` holds name, statement, links, and availability.
-- `public/` holds files served as-is (resume, project screenshots, provider logos).
-- `src/assets/` holds images that Astro optimizes (photos, community logos, leadership photos).
-- `keystatic.config.tsx` defines the admin's forms. If you add a field to a collection in `src/content.config.ts`, add it here too.
-- `scripts/contours/` generates the contour-line texture from real elevation data (not shipped with the site).
+- **Add a project:** create `src/content/projects/<name>.mdx`. Put its picture in `public/images/project_logos/`. A white-on-transparent logo needs
+  `white` in its file name and sits on a dark panel; set `coverBg: "#hex"` to choose the panel colour. It then appears on the Projects page and on the
+  landing graph.
+- **Add a certification, community, skill, organization, Lab entry or post:** add a file to its folder, copying an existing one.
+- **Identity and links:** `src/data/site.json`.
+- **Change the look:** the colours, type sizes and radii are variables at the top of `src/styles/global.css`.
 
-## Checks
+Optional fields (leave them out and the feature simply does not appear):
 
-`npm run build` runs the type check and the build, then confirms no admin code ended up in the site.
-`npx tsx scripts/check-admin-content.ts` reads every content file through the admin's forms and reports any file that does not fit.
-There is no lint or automated test suite in this project yet.
+- Project `architecture`, `choices`, `results`, `macScreenshot` / `phoneScreenshot`, `category` and `status`
+- Skill `status` and `note`
+- Certification `expires`
+- Lab `experiment` (a live demo inside the entry's page) and `repo` (the card then opens that GitHub repository)
+- Contact form: `formEndpoint` in `site.json` (a Formspree or Web3Forms URL)
 
-## Optional content that adds features
+## Status
 
-These fields exist in the admin. Leave them empty and the feature simply does not appear, so nothing is ever shown that you did not write.
-
-- **Project: Architecture diagram.** List the parts of the system (name, what it is responsible for, which column, what it talks to). The case study then shows an interactive diagram.
-- **Project: Technology choices.** Pairs of "what I chose" and "why". Shown as a list after the case study.
-- **Project: Category and Status.** Shown as a small label on the project card and the case study.
-- **Stack: Status and How I use it.** Mark a technology as "learning", or add one line in your own words. Selecting the technology on the Stack page shows it, with a neutral "what it is" line and the projects that used it.
-- **Certification: Expires.** Shown in the details sheet.
-- **Lab: Built-in live demo.** An entry can host a small demo inside its page. One is included: the goo filter sandbox.
-- **Writing.** Reading time is calculated from the post. A topic filter appears automatically once there are four or more posts with at least two topics.
-- **Contact form.** Set the form endpoint in Site details (a Formspree or Web3Forms URL). Until then the form stays disabled rather than pretending to send.
+There is no automated test suite yet; the checks are the strict type check that runs as part of `npm run build` and trying the pages in a browser.
