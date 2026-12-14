@@ -4,6 +4,7 @@
 import { existsSync } from 'node:fs';
 import Icon from './Icon.astro';
 import { siNvidia, siAnthropic } from 'simple-icons';
+import { AWS_LOGOS, PEARSON_LOGO } from '../data/logos';
 
 const { issuer, fallbackIcon, size = 24 } = Astro.props as { issuer: string; fallbackIcon?: string; size?: number };
 const icons: Record<string, { path: string; title: string }> = { NVIDIA: siNvidia, Anthropic: siAnthropic };
@@ -12,10 +13,10 @@ const icon = icons[issuer];
 const brand: Record<string, string> = { NVIDIA: '#76B900', Anthropic: '#D97757' };
 const color = brand[issuer] ?? 'currentColor';
 // AWS ships as two raster files: dark text for light mode, white text for dark mode (public/logos).
-const awsLight = '/logos/AWSLOGOBLACK.png';
-const awsDark = '/logos/AWSLOGOWHITE.png';
+const awsLight = AWS_LOGOS.onLight;
+const awsDark = AWS_LOGOS.onDark;
 // Pearson uses its own teal logo file, which works on light and dark backgrounds.
-const pearsonFile = '/logos/pearsonlogo.png';
+const pearsonFile = PEARSON_LOGO;
 const hasPearson = issuer === 'Pearson' && existsSync('public' + pearsonFile);
 const hasAws = issuer === 'Amazon Web Services' && existsSync('public' + awsLight) && existsSync('public' + awsDark);
 ---

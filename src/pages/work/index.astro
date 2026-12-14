@@ -2,10 +2,10 @@
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import PageHeader from '../../components/PageHeader.astro';
+import ProjectCover from '../../components/ProjectCover.astro';
+import { isWhiteLogo } from '../../data/projectCover';
 
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
-// A white logo (white on transparent, with "white" in its file name) is shown whole on a dark panel; any other picture fills the space.
-const isLogo = (cover?: string) => Boolean(cover && cover.includes('/project_logos/') && /white/i.test(cover));
 ---
 <Base title="Projects" description="Case studies: what I built, how, and what it produced.">
   <div class="container-page !max-w-none w-full md:w-[80%] pt-12 md:pt-16 pb-24">
@@ -14,16 +14,11 @@ const isLogo = (cover?: string) => Boolean(cover && cover.includes('/project_log
     <!-- The picture of the selected project on the left; the list of projects on the right. The first project is selected when the page opens. -->
     <div class="mt-10 grid items-start gap-8 md:grid-cols-2 md:gap-14">
       <div class="stage" aria-hidden="true">
-        {projects.map((p, i) => {
-          const logo = isLogo(p.data.cover), bg = logo ? (p.data.coverBg ?? '#000000') : undefined;
-          return (
-            <figure class:list={['panel', logo && 'is-logo', i === 0 && 'is-active']} data-panel style={bg ? `background-color:${bg}` : undefined}>
-              {p.data.cover
-                ? <img src={p.data.cover} alt="" loading={i === 0 ? 'eager' : 'lazy'} class:list={[logo ? 'object-contain p-[18%]' : 'object-cover']} />
-                : <span class="panel-empty todo">TODO: screenshot</span>}
-            </figure>
-          );
-        })}
+        {projects.map((p, i) => (
+          <figure class:list={['panel', isWhiteLogo(p.data.cover) && 'is-logo', i === 0 && 'is-active']} data-panel>
+            <ProjectCover cover={p.data.cover} coverBg={p.data.coverBg} inset="18%" eager={i === 0} />
+          </figure>
+        ))}
       </div>
 
       <ol class="list" data-proj-list>
@@ -62,12 +57,11 @@ const isLogo = (cover?: string) => Boolean(cover && cover.includes('/project_log
      its size; a full picture, which has no spare edge to show, grows from its size to slightly larger. The old one keeps growing as it fades. */
   .panel { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; opacity: 0; --from: 1; --to: 1.09; }
   .panel.is-logo { --from: 0.84; --to: 1; }
-  .panel img { width: 100%; height: 100%; display: block; transform: scale(var(--from)); transform-origin: 50% 50%; }
+  .panel :global(img) { display: block; transform: scale(var(--from)); transform-origin: 50% 50%; }
   .panel.is-active { opacity: 1; z-index: 2; transition: opacity 560ms cubic-bezier(0.4, 0, 0.2, 1); }
-  .panel.is-active img { transform: scale(var(--to)); transition: transform 900ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .panel.is-active :global(img) { transform: scale(var(--to)); transition: transform 900ms cubic-bezier(0.16, 1, 0.3, 1); }
   .panel.is-leaving { opacity: 0; z-index: 1; transition: opacity 480ms cubic-bezier(0.4, 0, 0.2, 1); }
-  .panel.is-leaving img { transform: scale(calc(var(--to) * 1.14)); transition: transform 700ms cubic-bezier(0.3, 0, 0.5, 1); }
-  .panel-empty { font-size: var(--text-small); }
+  .panel.is-leaving :global(img) { transform: scale(calc(var(--to) * 1.14)); transition: transform 700ms cubic-bezier(0.3, 0, 0.5, 1); }
 
   /* ---------- the list on the right: one column, one row per project, a line between ---------- */
   .list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--divider); }
@@ -92,7 +86,7 @@ const isLogo = (cover?: string) => Boolean(cover && cover.includes('/project_log
   .row-metric { display: block; margin-top: 0.7rem; font-size: var(--text-small); color: var(--muted); }
   .row-metric b { color: var(--text); font-weight: 600; }
   @media (prefers-reduced-motion: reduce) {
-    .panel.is-active, .panel.is-active img, .panel.is-leaving, .panel.is-leaving img, .row, .row-arrow, .row-more { transition: none; }
+    .panel.is-active, .panel.is-active :global(img), .panel.is-leaving, .panel.is-leaving :global(img), .row, .row-arrow, .row-more { transition: none; }
   }
 </style>
 

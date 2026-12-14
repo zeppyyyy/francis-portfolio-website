@@ -1,0 +1,21 @@
+---
+// A project's cover picture, drawn to fill whatever box it is placed in. A white logo sits whole on its panel colour; any other picture fills the box.
+// With no cover it shows a TODO marker. See data/projectCover.ts for the rule.
+import { isWhiteLogo, logoPanelColor } from '../data/projectCover';
+
+type Props = {
+  cover?: string | null;
+  coverBg?: string | null;
+  alt?: string;
+  inset?: string;      // breathing room around a white logo (a CSS length), so a logo does not touch the edges
+  eager?: boolean;     // load now rather than when it scrolls near
+};
+const { cover, coverBg, alt = '', inset = '15%', eager = false } = Astro.props;
+const logo = isWhiteLogo(cover);
+const panel = logoPanelColor(cover, coverBg);
+---
+<div class="flex h-full w-full items-center justify-center" style={panel ? `background-color:${panel}` : undefined}>
+  {cover
+    ? <img src={cover} alt={alt} loading={eager ? 'eager' : 'lazy'} class:list={['h-full w-full', logo ? 'object-contain' : 'object-cover']} style={logo ? `padding:${inset}` : undefined} />
+    : <span class="todo text-small">TODO: screenshot</span>}
+</div>

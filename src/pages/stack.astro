@@ -23,7 +23,7 @@ const projects = new Map((await getCollection('projects')).map((p) => [p.id, p.d
               const info = {
                 name: t.name,
                 what: noteFor(t.name) ?? null,                 // what the technology is
-                use: t.note ?? null,                           // how it is used: your own words, from the admin
+                use: t.note ?? null,                           // how it is used: your own words, from the skills file
                 learning: t.status === 'learning',
                 projects: t.projects.filter((p) => projects.has(p)).map((p) => ({ slug: p, title: projects.get(p)! })),
               };

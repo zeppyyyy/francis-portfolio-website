@@ -1,6 +1,6 @@
 import site from './site.json';
 
-// Identity and links come from site.json, which the local admin edits (npm run admin > Site details).
+// Identity and links come from site.json.
 // A blank or missing value becomes null, and the page then shows a TODO marker instead.
 type Site = { name?: string; title?: string; statement?: string; email?: string; resume?: string; github?: string; linkedin?: string; availability?: string; formEndpoint?: string; turnstileSiteKey?: string };
 const s = site as Site;
@@ -12,7 +12,7 @@ export const profile = {
   statement: clean(s.statement), // one specific sentence about what you build and the result it produces
   email: s.email ?? '',
   links: {
-    resume: clean(s.resume), // e.g. '/resume.pdf' (the admin saves the file in /public)
+    resume: clean(s.resume), // e.g. '/resume.pdf' (put the file in /public)
     github: clean(s.github),
     linkedin: clean(s.linkedin),
   },
@@ -31,12 +31,4 @@ export const nav = [
   { href: '/leadership', label: 'Leadership', icon: 'users' },
   { href: '/writing', label: 'Writing', icon: 'pencil-simple-line' },
   { href: '/contact', label: 'Contact', icon: 'envelope-simple' },
-];
-
-export const lensOptions = [
-  { id: 'all', label: 'All' },
-  { id: 'software', label: 'Software' },
-  { id: 'ai', label: 'AI' },
-  { id: 'ml', label: 'ML' },
-  { id: 'cloud', label: 'Cloud' },
 ];

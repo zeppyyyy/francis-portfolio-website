@@ -1,0 +1,18 @@
+---
+// The GitHub and LinkedIn links as icons. The name stays as the tooltip and the accessible name. `size` is the LinkedIn icon in px (GitHub's mark is drawn
+// a touch smaller so the two look the same size); `class` styles each link, so the sidebar and the Contact page can each give it their own colour.
+import { socialLinks } from '../data/social';
+
+const { size = 24, class: linkClass = '' } = Astro.props as { size?: number; class?: string };
+---
+<ul class="flex flex-wrap items-center gap-x-2">
+  {socialLinks.map((l) => (
+    <li>
+      <a href={l.href} aria-label={l.label} title={l.label} target="_blank" rel="noopener" class:list={['inline-flex min-h-11 min-w-11 items-center justify-center', linkClass]}>
+        {l.path
+          ? <svg viewBox={l.viewBox} width={size - l.shrink} height={size - l.shrink} fill="currentColor" aria-hidden="true"><path d={l.path} /></svg>
+          : <svg viewBox={l.viewBox} width={size - l.shrink} height={size - l.shrink} fill="currentColor" aria-hidden="true" set:html={l.inner} />}
+      </a>
+    </li>
+  ))}
+</ul>

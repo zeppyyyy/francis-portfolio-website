@@ -1,0 +1,109 @@
+---
+// A field of dots in each corner of a box, waving like a sheet seen almost edge-on. The corners come in two diagonal pairs: bottom left with top
+// right, then top left with bottom right. Each pair fades in, and the other pair starts to appear before it has finished fading out.
+// Put it inside any positioned box; it fills the corners of that box and ignores the pointer. Tune the look with the constants in the script.
+---
+<div class="cg cg-tr" style="--i: 0" aria-hidden="true"></div>
+<div class="cg cg-br" style="--i: 1" aria-hidden="true"></div>
+<div class="cg cg-bl" style="--i: 0" aria-hidden="true"></div>
+<div class="cg cg-tl" style="--i: 1" aria-hidden="true"></div>
+
+<style>
+  .cg {
+    position: absolute; pointer-events: none; width: min(46%, 34rem); aspect-ratio: 1.1; opacity: 0;
+    animation: cg-cycle 6.4s ease-in-out infinite both; animation-delay: calc(var(--i) * 3.2s);
+    -webkit-mask-image: radial-gradient(circle at var(--at), #000 0%, rgb(0 0 0 / 0.5) 32%, transparent 70%);
+            mask-image: radial-gradient(circle at var(--at), #000 0%, rgb(0 0 0 / 0.5) 32%, transparent 70%);
+  }
+  .cg-tr { top: 0; right: 0; --at: 100% 0%; }
+  .cg-br { bottom: 0; right: 0; --at: 100% 100%; }
+  .cg-bl { bottom: 0; left: 0; --at: 0% 100%; }
+  .cg-tl { top: 0; left: 0; --at: 0% 0%; }
+  /* A pair fades in, stays fully visible, and only then fades out over the last part of its cycle. The other pair is half a cycle behind,
+     so it has already faded in and is fully visible by the time this one starts to fade. */
+  @keyframes cg-cycle { 0% { opacity: 0; } 14% { opacity: 1; } 62% { opacity: 1; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .cg { animation: none; } .cg-tr { opacity: 1; } }
+</style>
+
+<script>
+  // Each corner gets a canvas. Every dot sits on a grid and is pushed along a slanted line by a travelling wave; dots on a crest are drawn
+  // larger and darker, dots in a trough smaller and fainter, which is what makes the flat surface read as three-dimensional.
+  const AMP = 9;            // how high the waves rise (px)
+  const DOT_GAP = 22;       // distance between dots (px)
+  const LEVELS = 6;         // dots are drawn in this many shades, one batch each, so a frame is a handful of fills, not thousands
+  const FRAME_MS = 33;      // about 30 frames a second is plenty for a slow wave
+
+  function start() {
+    const boxes = [...document.querySelectorAll<HTMLElement>('.cg')];
+    if (!boxes.length) return;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let ink = '0 0 0', inkCheck = 0;
+
+    const items = boxes.map((box) => {
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText = 'display:block;width:100%;height:100%';
+      box.appendChild(canvas);
+      return {
+        box, canvas, ctx: canvas.getContext('2d')!, w: 0, h: 0,
+        right: box.classList.contains('cg-tr') || box.classList.contains('cg-br'),
+        bottom: box.classList.contains('cg-bl') || box.classList.contains('cg-br'),
+        shown: !reduced || box.classList.contains('cg-tr'),
+      };
+    });
+
+    const size = () => items.forEach((it) => {
+      it.w = it.box.clientWidth; it.h = it.box.clientHeight;
+      it.canvas.width = Math.round(it.w * dpr); it.canvas.height = Math.round(it.h * dpr);
+      it.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    });
+    size();
+    const ro = new ResizeObserver(() => { size(); if (reduced) draw(0); });
+    boxes.forEach((b) => ro.observe(b));
+
+    // the height of the sheet at a point (in px from its corner) at time t
+    const lift = (gx: number, gy: number, t: number) =>
+      AMP * Math.sin(0.024 * gx + 0.017 * gy - 1.15 * t) + AMP * 0.55 * Math.sin(0.011 * gx - 0.029 * gy - 0.7 * t + 1.3);
+
+    function draw(t: number) {
+      if (!inkCheck--) { // the dots take the text colour, so they follow light and dark mode
+        const c = getComputedStyle(document.documentElement).getPropertyValue('--text').trim();
+        const m = /^#([0-9a-f]{6})$/i.exec(c);
+        ink = m ? [1, 3, 5].map((i) => parseInt(m[1].slice(i - 1, i + 1), 16)).join(' ') : '0 0 0';
+        inkCheck = 30;
+      }
+      for (const it of items) {
+        if (!it.shown) continue;
+        const { ctx, w, h } = it;
+        ctx.clearRect(0, 0, w, h);
+        const sx = it.right ? -1 : 1, sy = it.bottom ? -1 : 1, ox = it.right ? w : 0, oy = it.bottom ? h : 0;
+        const batches = Array.from({ length: LEVELS }, () => new Path2D());
+        for (let gx = 0; gx <= w + AMP * 2; gx += DOT_GAP) {
+          for (let gy = 0; gy <= h + AMP * 2; gy += DOT_GAP) {
+            const z = lift(gx, gy, t), x = ox + sx * (gx + z * 0.3), y = oy + sy * (gy + z * 0.6);
+            const shade = (z / (AMP * 1.55) + 1) / 2, r = 0.8 + shade * 1.1; // 0 in a trough, 1 on a crest
+            const batch = batches[Math.max(0, Math.min(LEVELS - 1, Math.floor(shade * LEVELS)))];
+            batch.moveTo(x + r, y); batch.arc(x, y, r, 0, Math.PI * 2);
+          }
+        }
+        batches.forEach((path, i) => { ctx.fillStyle = 'rgb(' + ink + ' / ' + (0.1 + ((i + 0.5) / LEVELS) * 0.38).toFixed(3) + ')'; ctx.fill(path); });
+      }
+    }
+
+    if (reduced) { draw(0); return; } // still, and flat
+
+    let raf = 0, last = 0, visCheck = 0;
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      if (now - last < FRAME_MS) return;
+      if (document.documentElement.hasAttribute('data-astro-diving')) return; // stand still while a dot is opening a page
+      last = now;
+      if (!visCheck--) { items.forEach((it) => { it.shown = parseFloat(getComputedStyle(it.box).opacity) > 0.01; }); visCheck = 5; } // draw only the corners in view
+      draw(now / 1000);
+    };
+    raf = requestAnimationFrame(frame);
+    document.addEventListener('astro:before-swap', () => { cancelAnimationFrame(raf); ro.disconnect(); }, { once: true });
+  }
+
+  document.addEventListener('astro:page-load', start); // runs on first load and whenever you come back to this page
+</script>

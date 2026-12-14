@@ -3,6 +3,8 @@ import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import ArchitectureDiagram from '../../components/ArchitectureDiagram.astro';
 import DeviceShowcase from '../../components/DeviceShowcase.astro';
+import ProjectCover from '../../components/ProjectCover.astro';
+import { isWhiteLogo } from '../../data/projectCover';
 
 export async function getStaticPaths() {
   const projects = await getCollection('projects');
@@ -10,8 +12,7 @@ export async function getStaticPaths() {
 }
 
 const { project } = Astro.props;
-const { title, summary, metric, role, stack, links, category, status, architecture, choices, link, placeholder, macScreenshot, phoneScreenshot, cover, coverBg, results } = project.data;
-const isLogo = Boolean(cover && cover.includes('/project_logos/') && /white/i.test(cover)); // only a white logo needs the dark panel
+const { title, summary, metric, role, stack, links, category, status, architecture, choices, link, macScreenshot, phoneScreenshot, cover, coverBg, results } = project.data;
 // "88%" counts up as 0 to 88 with a "%" suffix. A value that is not a number (like "TODO") just shows as written.
 const count = (v: string) => { const m = /^(\d+(?:\.\d+)?)(.*)$/.exec(v.trim()); return m ? { n: m[1], suffix: m[2] || undefined } : { n: undefined, suffix: undefined }; };
 const { Content } = await render(project);
@@ -39,9 +40,8 @@ const out = [
     </header>
 
     {cover && (
-      <div transition:name={`cover-${project.id}`}
-        class:list={['mt-10 aspect-[16/9] overflow-hidden rounded-[var(--radius-ui)] border border-divider', isLogo && !coverBg && 'bg-black']} style={isLogo && coverBg ? `background-color:${coverBg}` : undefined}>
-        <img src={cover} alt={`${title} ${isLogo ? 'logo' : 'screenshot'}`} class:list={['h-full w-full', isLogo ? 'object-contain p-[12%]' : 'object-cover']} />
+      <div transition:name={`cover-${project.id}`} class="mt-10 aspect-[16/9] overflow-hidden rounded-[var(--radius-ui)] border border-divider">
+        <ProjectCover cover={cover} coverBg={coverBg} alt={`${title} ${isWhiteLogo(cover) ? 'logo' : 'screenshot'}`} inset="12%" eager />
       </div>
     )}
 

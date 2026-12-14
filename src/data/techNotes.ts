@@ -1,6 +1,6 @@
 // A neutral, factual line about what each technology is. Shown on the Stack page when a technology is selected, so
 // the panel is never empty. These describe the technology only; they make no claim about how you used it. Your own
-// line about your use goes in the admin ("How I use it") and is shown separately.
+// line about your use goes in the `note` field of the skills file and is shown separately.
 export const techNotes: Record<string, string> = {
   python: 'A general-purpose language, widely used for web back ends, automation, data work, and machine learning.',
   javascript: 'The language of the web: it runs in every browser and, with Node.js, on servers.',

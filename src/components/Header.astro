@@ -2,16 +2,7 @@
 import { nav, profile } from '../data/profile';
 import Icon from './Icon.astro';
 import NavIcon from './NavIcon.astro';
-import { readFileSync } from 'node:fs';
-import { siGithub } from 'simple-icons';
-const phosphor = (dir: string, file: string) => readFileSync(`node_modules/@phosphor-icons/core/assets/${dir}/${file}.svg`, 'utf8').replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>[\s\S]*$/, '');
-// Bottom of the sidebar. GitHub is the official mark; LinkedIn is no longer in simple-icons, so it is Phosphor's solid logo.
-const contacts = [
-  profile.email && { label: 'Email', href: `mailto:${profile.email}`, inner: phosphor('regular', 'envelope-simple'), path: '' },
-  profile.links.github && { label: 'GitHub', href: profile.links.github, path: siGithub.path, inner: '' },
-  profile.links.linkedin && { label: 'LinkedIn', href: profile.links.linkedin, inner: phosphor('fill', 'linkedin-logo-fill'), path: '' },
-].filter(Boolean) as { label: string; href: string; path: string; inner: string }[];
-const emailItem = contacts.find((c) => c.label === 'Email');
+import SocialLinks from './SocialLinks.astro';
 const path = Astro.url.pathname;
 const isActive = (href: string) => path === href || path.startsWith(href + '/');
 ---
@@ -45,22 +36,11 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
   </div>
 
   <div class="-mx-2">
-    <!-- Email shown in full next to its icon (the address wraps to fit the narrow sidebar), then GitHub and LinkedIn as icons. -->
-    {emailItem && (
-      <a href={emailItem.href} class="block px-2 py-2 text-caption leading-snug break-all text-muted hover:text-text transition-colors duration-150">{profile.email}</a>
+    <!-- The email in full (it wraps to fit the narrow sidebar), then GitHub and LinkedIn as icons. -->
+    {profile.email && (
+      <a href={`mailto:${profile.email}`} class="block px-2 py-2 text-caption leading-snug break-all text-muted hover:text-text transition-colors duration-150">{profile.email}</a>
     )}
-    <ul class="flex items-center">
-      {contacts.filter((c) => c.label !== 'Email').map((c) => (
-        <li>
-          <a href={c.href} aria-label={c.label} title={c.label} {...(c.href.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {})}
-            class="min-h-11 min-w-11 inline-flex items-center justify-center text-muted hover:text-text transition-colors duration-150">
-            {c.path
-              ? <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d={c.path} /></svg>
-              : <svg viewBox="0 0 256 256" width="22" height="22" fill="currentColor" aria-hidden="true" set:html={c.inner} />}
-          </a>
-        </li>
-      ))}
-    </ul>
+    <SocialLinks size={22} class="text-muted hover:text-text transition-colors duration-150" />
   </div>
 </aside>
 

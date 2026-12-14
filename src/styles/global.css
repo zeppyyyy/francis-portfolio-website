@@ -18,13 +18,15 @@
   --accent: #0066cc;
   --accent-contrast: #ffffff;
 }
+/* The colour of the dark pages. Defined once; the page-opening window reads it too, so it always matches. */
+:root { --dark-bg: #0d0d0d; }
 :root[data-theme="dark"] {
   --raised: #262626;
   --sh-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 4px 14px rgb(0 0 0 / 0.4);
   --sh-card-hover: 0 2px 4px rgb(0 0 0 / 0.5), 0 10px 28px rgb(0 0 0 / 0.55);
   --card: #1a1a1a;
   --card-tile: #262626;
-  --bg: #0d0d0d;
+  --bg: var(--dark-bg);
   --surface: #1a1a1a;
   --text: #f5f5f7;
   --muted: #a1a1a6;
@@ -39,7 +41,7 @@
     --sh-card-hover: 0 2px 4px rgb(0 0 0 / 0.5), 0 10px 28px rgb(0 0 0 / 0.55);
     --card: #1a1a1a;
     --card-tile: #262626;
-    --bg: #0d0d0d;
+    --bg: var(--dark-bg);
     --surface: #1a1a1a;
     --text: #f5f5f7;
     --muted: #a1a1a6;
@@ -163,7 +165,6 @@ html:has(> .dive-veil)::view-transition-group(*), html:has(> .dive-veil)::view-t
 
 
 
-/* Page titles: lowercase serif, regular weight. Unlayered, so it wins over the Tailwind weight utilities. */
 /* Every page except the landing page sets its text smaller (about 12%). Only the page's own content (main) is scaled; the sidebar, the top
    bar and the landing page keep their sizes. The text sizes are variables, so changing them here is enough. */
 body:not(:has(.intro)) main {
@@ -176,85 +177,13 @@ body:not(:has(.intro)) main {
   font-size: var(--text-body);
 }
 
-/* Every page heading is set like the name on the landing page: a light, tight sans, all lowercase. */
+/* Every page heading is set like the name on the landing page: a light, tight sans, all lowercase. Unlayered, so it wins over the Tailwind weight utilities. */
 h1 { font-family: var(--font-sans); text-transform: lowercase; font-weight: 400; letter-spacing: -0.035em; line-height: 1.05; }
 
 /* Theme-specific logo files: show the light-mode file by default, swap in dark mode. */
 .logo-dark { display: none; }
 :root[data-theme="dark"] .logo-light { display: none; }
 :root[data-theme="dark"] .logo-dark { display: inline-block; }
-
-/* ---- Off the keyboard: interest cards ---- */
-/* Photo stack: resting tilt, fans out on hover or keyboard focus. Photos fade/sharpen in once. */
-.photo-stack { --fan-on: 0; }
-.photo-stack:is(:hover, :focus-visible) { --fan-on: 1; }
-/* Stack position: 0 is the front photo. Clicking advances every photo one position. */
-.photo[data-pos="0"] { --tilt: 0deg; --fan: 0; z-index: 3; }
-.photo[data-pos="1"] { --tilt: -2.5deg; --fan: -1; z-index: 2; }
-.photo[data-pos="2"] { --tilt: 2deg; --fan: 1; z-index: 1; }
-.photo.is-leaving { --fan-on: 0; transform: translateX(40%) rotate(8deg); opacity: 0 !important; }
-.photo {
-  transform: translate(calc(var(--fan-on) * var(--fan, 0) * 12%), var(--rise, 0px)) rotate(calc(var(--tilt, 0deg) + var(--fan-on) * var(--fan, 0) * 6deg));
-  transition: transform 350ms ease-out, opacity 600ms ease-out, filter 600ms ease-out;
-}
-.js-reveal [data-interest] .photo { --rise: 8px; opacity: 0; filter: blur(8px); }
-.js-reveal [data-interest].is-visible .photo { --rise: 0px; opacity: 1; filter: none; }
-
-/* Elevation graph: the line draws left to right, the area fades in, the summit dot settles and pulses once. */
-.elev-path { stroke-dasharray: 1; stroke-dashoffset: 0; }
-.elev-ring { opacity: 0; transform-box: fill-box; transform-origin: center; }
-.js-reveal [data-interest] .elev-path { stroke-dashoffset: 1; transition: stroke-dashoffset 1400ms ease-out 200ms; }
-.js-reveal [data-interest] .elev-area { opacity: 0; transition: opacity 800ms ease-out 900ms; }
-.js-reveal [data-interest] .elev-dot { opacity: 0; transition: opacity 300ms ease-out 1500ms; }
-.js-reveal [data-interest].is-visible .elev-path { stroke-dashoffset: 0; }
-.js-reveal [data-interest].is-visible .elev-area, .js-reveal [data-interest].is-visible .elev-dot { opacity: 1; }
-.js-reveal [data-interest].is-visible .elev-ring { animation: elev-pulse 900ms ease-out 1500ms backwards; }
-@keyframes elev-pulse { from { opacity: 0.8; transform: scale(0.6); } to { opacity: 0; transform: scale(3); } }
-
-
-/* ---- Badminton: rally scene and split-flap score ---- */
-.rally { position: relative; height: 84px; container-type: inline-size; user-select: none; -webkit-user-select: none; }
-.rally .court-line { position: absolute; inset: auto 0 0 0; height: 1px; background: var(--divider); }
-.rally .net { position: absolute; left: 50%; bottom: 0; width: 1px; height: 44px; background: var(--divider); transform-origin: bottom center; }
-.rally .net::before { content: ""; position: absolute; top: 0; left: -5px; width: 11px; height: 2px; border-radius: 1px; background: var(--muted); opacity: 0.45; }
-.rally .sx, .rally .sy, .rally .sr { position: absolute; left: 0; bottom: 2px; }
-.rally .sy, .rally .sr { inset: auto; left: 0; bottom: 0; }
-.rally .sr { position: relative; }
-.rally .shuttle { display: block; }
-/* Resting state (also the final state under reduced motion): shuttle landed right of the net, tilted cork-down. */
-.rally .sx { transform: translateX(76cqw); }
-.rally .sr { transform: rotate(84deg); }
-
-/* Net ripple when hovering the card (desktop only). */
-@media (hover: hover) {
-  .interest-card:hover .rally .net { animation: net-ripple 450ms ease-out; }
-}
-@keyframes net-ripple { 0% { transform: skewX(0); } 25% { transform: skewX(9deg); } 55% { transform: skewX(-6deg); } 80% { transform: skewX(2deg); } 100% { transform: skewX(0); } }
-
-/* Split-flap digits: top half folds down, then the bottom half folds into place, digit by digit. */
-.flip { position: relative; display: inline-block; width: 1.1em; height: 1.7em; font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); background: var(--raised); border-radius: 6px; perspective: 240px; box-shadow: 0 0 0 0.5px var(--divider); }
-.flip i { position: absolute; left: 0; right: 0; height: 1.7em; line-height: 1.7em; text-align: center; font-style: normal; }
-.flip-top, .flip-bottom { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: var(--raised); backface-visibility: hidden; }
-.flip-top { top: 0; transform-origin: bottom; border-radius: 6px 6px 0 0; border-bottom: 0.5px solid var(--divider); }
-.flip-top i { top: 0; }
-.flip-bottom { bottom: 0; transform-origin: top; border-radius: 0 0 6px 6px; }
-.flip-bottom i { bottom: 0; }
-.flip-sep { align-self: center; font-size: 1.15rem; font-weight: 600; color: var(--muted); }
-.js-reveal [data-interest] .flip-top { transform: rotateX(90deg); }
-.js-reveal [data-interest] .flip-bottom { transform: rotateX(-90deg); }
-.js-reveal [data-interest].is-visible .flip-top { animation: flip-top 260ms ease-in calc(var(--d) * 140ms + 600ms) both; }
-.js-reveal [data-interest].is-visible .flip-bottom { animation: flip-bottom 260ms ease-out calc(var(--d) * 140ms + 860ms) both; }
-@keyframes flip-top { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
-@keyframes flip-bottom { from { transform: rotateX(-90deg); } to { transform: rotateX(0deg); } }
-@media (prefers-reduced-motion: reduce) { .interest-card .rally .net { animation: none !important; } }
-
-/* Rackets: player on the left, opponent on the right. JS moves them while the rally runs. */
-.racket { position: absolute; bottom: 0; left: 0; width: 14px; height: 46px; will-change: transform; }
-.racket.player { transform: translateX(6px); }
-.racket.opp { transform: translateX(calc(100cqw - 20px)); }
-.racket-rot { width: 100%; height: 100%; transform-origin: 50% 94%; transform: rotate(-8deg); }
-.racket.opp .racket-rot { transform: rotate(8deg); }
-.racket.opp svg { transform: scaleX(-1); }
 
 /* Roadmap (Leadership): a thin line with a node per stop. The last stop, the present, is filled with the text color. */
 .roadmap { border-left: 1px solid var(--divider); }

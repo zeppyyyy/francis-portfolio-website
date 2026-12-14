@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import PageHeader from '../components/PageHeader.astro';
-import LinkRow from '../components/LinkRow.astro';
+import SocialLinks from '../components/SocialLinks.astro';
 import { profile } from '../data/profile';
 
 const ready = Boolean(profile.formEndpoint);
@@ -22,7 +22,7 @@ const field = 'mt-1 w-full min-h-11 rounded-[var(--radius-ui)] border border-div
       </div>
     </dl>
 
-    <div class="mt-6"><LinkRow neutral hideContact hideResume icons /></div>
+    <div class="mt-6"><SocialLinks size={26} class="link-neutral" /></div>
 
     <section class="section" aria-labelledby="form-title" data-reveal>
       <h2 id="form-title" class="text-h2 font-semibold tracking-tight">Send a message</h2>
@@ -49,7 +49,7 @@ const field = 'mt-1 w-full min-h-11 rounded-[var(--radius-ui)] border border-div
         {profile.turnstileSiteKey && <div class="cf-turnstile" data-sitekey={profile.turnstileSiteKey}></div>}
         <div class="flex flex-wrap items-center gap-4">
           <button type="submit" class="btn-neutral" disabled={!ready} data-send>Send</button>
-          {!ready && <span class="todo text-small">TODO: add the contact form endpoint in the admin (Site details) to enable the form.</span>}
+          {!ready && <span class="todo text-small">TODO: set formEndpoint in src/data/site.json to enable the form.</span>}
         </div>
         <p class="form-note" role="status" data-note hidden></p>
       </form>

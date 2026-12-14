@@ -1,25 +1,23 @@
 import { getCollection } from 'astro:content';
-import * as simple from 'simple-icons';
 import { techNotes } from './techNotes';
+import { AWS_LOGOS, PEARSON_LOGO, isAws, simpleIconFor } from './logos';
+import { isWhiteLogo, logoPanelColor } from './projectCover';
 
 // A node that lives somewhere on the site carries a `href`, the `section` it belongs to, and a one-line `blurb`. Hovering it
 // for two seconds opens a small card with these. Nodes without a href (ideas, topics) have no card.
 // The card can also show a picture: `photo` fills the top of the card, `logo` is a small mark on a quiet tile (`logoPath` is an
 // inline SVG path, `logoDark` a variant for dark mode).
-export type GraphNode = { id: string; kind: string; href?: string; section?: string; blurb?: string; photo?: string; photoBg?: string; logo?: string; logoDark?: string; logoPath?: string };
+export type GraphNode = { id: string; kind: string; href?: string; section?: string; blurb?: string; photo?: string; photoIsLogo?: boolean; photoBg?: string; logo?: string; logoDark?: string; logoPath?: string };
 export type GraphData = { nodes: GraphNode[]; links: { source: string; target: string }[] };
 
 // The "second brain" on the landing page, built from the site's own content, so it grows when you add a project,
 // certification, community or skill. Entries still marked as placeholders are left out.
 const real = <T extends { data: { placeholder?: boolean } }>(list: T[]) => list.filter((e) => !e.data.placeholder);
-// Logos for technologies and providers, found the same way the Stack page finds them.
-const alias: Record<string, string> = { vue: 'vuedotjs', html: 'html5', tailwind: 'tailwindcss', cuda: 'nvidia' };
+// A logo for a technology or provider, found the same way the Stack page finds it.
 const techLogo = (name: string): Pick<GraphNode, 'logoPath' | 'logo' | 'logoDark'> => {
-  if (/^(aws|amazon web services)$/i.test(name.trim())) return { logo: '/logos/AWSLOGOBLACK.png', logoDark: '/logos/AWSLOGOWHITE.png' };
-  if (/^pearson/i.test(name)) return { logo: '/logos/pearsonlogo.png' };
-  const plain = name.toLowerCase().replace(/\+/g, 'plus').replace(/\./g, 'dot').replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
-  const slug = alias[plain] ?? plain;
-  const icon = slug ? (simple as unknown as Record<string, { path: string }>)['si' + slug[0].toUpperCase() + slug.slice(1)] : undefined;
+  if (isAws(name)) return { logo: AWS_LOGOS.onLight, logoDark: AWS_LOGOS.onDark };
+  if (/^pearson/i.test(name)) return { logo: PEARSON_LOGO };
+  const icon = simpleIconFor(name);
   return icon ? { logoPath: icon.path } : {};
 };
 const clean = (s: string) => s.replace(/\s*\(.*\)\s*$/, '').trim();
@@ -65,7 +63,7 @@ export async function getGraphData(): Promise<GraphData> {
   // A project counts once it has a real title, even while some of its case study is still being written.
   projects.filter((p) => !/^todo/i.test(p.data.title)).forEach((p) => {
     child('Projects', p.data.title, 'project');
-    about(p.data.title, { href: p.data.link ?? `/work/${p.id}`, section: 'Project', blurb: p.data.summary, photo: p.data.cover, photoBg: p.data.coverBg });
+    about(p.data.title, { href: p.data.link ?? `/work/${p.id}`, section: 'Project', blurb: p.data.summary, photo: p.data.cover, photoIsLogo: isWhiteLogo(p.data.cover), photoBg: logoPanelColor(p.data.cover, p.data.coverBg) });
     p.data.stack.filter((s) => !/^todo/i.test(s)).forEach((s) => {
       const tech = clean(s);
       if (!nodes.has(tech)) child('Tech stack', tech, 'tech');

@@ -51,6 +51,8 @@ const { data } = Astro.props as { data: GraphData };
 
 <script>
   import { navigate } from 'astro:transitions/client';
+  import { createPageVeil, handOff, whenReady } from '../scripts/pageVeil';
+  import type { GraphNode } from '../data/graphData';
 
   const D3_URL = 'https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js';
   let d3Ready: Promise<any> | null = null;
@@ -72,7 +74,7 @@ const { data } = Astro.props as { data: GraphData };
     teardown = null;
     const container = document.getElementById('graph-container');
     if (!container) return;
-    let graph: { nodes: { id: string; href?: string; section?: string; blurb?: string; photo?: string; photoBg?: string; logo?: string; logoDark?: string; logoPath?: string }[]; links: { source: string; target: string }[] };
+    let graph: { nodes: GraphNode[]; links: { source: string; target: string }[] };
     try { graph = JSON.parse(container.dataset.graph ?? ''); } catch { return; }
     let d3: any;
     try { d3 = await loadD3(); } catch { return; }
@@ -210,7 +212,7 @@ const { data } = Astro.props as { data: GraphData };
     const media = (d: any) => {
       const dark = document.documentElement.dataset.theme === 'dark';
       if (d.photo) {
-        const box = document.createElement('span'); box.className = 'pop-photo' + (/project_logos.*white/i.test(d.photo) ? ' is-logo' : '');
+        const box = document.createElement('span'); box.className = 'pop-photo' + (d.photoIsLogo ? ' is-logo' : '');
         if (d.photoBg && /^#[0-9a-f]{3,8}$/i.test(d.photoBg)) box.style.background = d.photoBg;
         const img = document.createElement('img'); img.src = d.photo; img.alt = ''; img.decoding = 'async'; box.appendChild(img);
         return box;
@@ -280,27 +282,13 @@ const { data } = Astro.props as { data: GraphData };
       if (!d.href || popNode === d) return;
       dwellTimer = window.setTimeout(() => openCard(d), DWELL);
     };
-    // The page a dot leads to is loaded in a hidden frame as soon as its card opens, so by the time you click, it is ready. The frame sits
-    // inside a "veil" that covers only the page area (never the sidebar or the mobile top bar), shifted so the page lines up exactly with the real one.
+    // The page a dot leads to is loaded in a hidden window as soon as its card opens, so by the time you click, it is ready (see scripts/pageVeil.ts).
     let prep: { d: any; veil: HTMLElement; loaded: Promise<void> } | null = null;
-    const region = () => {
-      const page = (document.getElementById('main') ?? container!).getBoundingClientRect();
-      const pl = Math.max(page.left, 0), pt = Math.max(page.top, 0);
-      return { pl, pt, pw: Math.min(page.right, innerWidth) - pl, ph: Math.min(page.bottom, innerHeight) - pt };
-    };
     function discard() { if (prep) { prep.veil.remove(); prep = null; } }
     function prepare(d: any) {
       if (reduced || !d.href || !d.href.startsWith('/') || prep?.d === d) return;
       discard();
-      const veil = document.createElement('div');
-      veil.className = 'dive-veil';
-      veil.style.cssText = 'position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden;background:#0d0d0d;visibility:hidden;clip-path:circle(0px at 0px 0px)';
-      const frame = document.createElement('iframe');
-      frame.src = d.href; frame.tabIndex = -1; frame.setAttribute('aria-hidden', 'true'); // left to scroll like a real page, so it has a scrollbar exactly when the real page will
-      frame.style.cssText = 'position:absolute;left:0;top:0;width:' + innerWidth + 'px;height:' + innerHeight + 'px;border:0;background:#0d0d0d;pointer-events:none';
-      const loaded = new Promise<void>((res) => frame.addEventListener('load', () => res(), { once: true }));
-      veil.appendChild(frame);
-      document.body.appendChild(veil);
+      const { veil, loaded } = createPageVeil(d.href);
       prep = { d, veil, loaded };
     }
 
@@ -324,7 +312,7 @@ const { data } = Astro.props as { data: GraphData };
       if (!veil) { // clicked before the card ever opened: load it now
         prepare(d); veil = prep!.veil; loaded = prep!.loaded; prep = null;
       }
-      await Promise.race([loaded!, new Promise((res) => setTimeout(res, 700))]); // start once the page is ready (or after a moment, whichever is first)
+      await whenReady(loaded!); // start once the page is ready (or after a moment, whichever is first)
 
       // Free the browser for the animation: the layout stops moving, the corner waves stop drawing, and nothing eases or glows.
       sim.stop(); container!.classList.add('is-diving'); document.documentElement.setAttribute('data-astro-diving', '');
@@ -354,19 +342,7 @@ const { data } = Astro.props as { data: GraphData };
         requestAnimationFrame(step);
       });
 
-      // The hand-over: the window (with the page in it) is moved out of this page so it survives the page change, and stays on top while
-      // the real page loads and settles. Then it fades away, so the page seems to simply be there, with no flash and no second fade.
-      const done = () => { veil!.remove(); document.documentElement.removeAttribute('data-astro-diving'); };
-      // The new page is already in place under the window, so it must not "enter" again: its fade-and-rise entrance is switched off for this
-      // arrival, and the window only fades once the fonts are in and the page has painted, so nothing shifts or pops behind it.
-      document.addEventListener('astro:after-swap', () => document.documentElement.classList.add('dive-arrival'), { once: true });
-      document.addEventListener('astro:page-load', () => {
-        const settled = Promise.all([document.fonts.ready, new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))]);
-        settled.then(() => setTimeout(() => veil!.animate({ opacity: [1, 0] }, { duration: 450, easing: 'ease-out', fill: 'forwards' }).finished.then(done, done), 160));
-      }, { once: true });
-      setTimeout(done, 9000); // never leave it behind
-      document.documentElement.appendChild(veil);
-      try { await navigate(href); } catch { window.location.href = href; }
+      await handOff(veil!, href);
     }
 
     let lastType = 'mouse', tapShown: any = null; // tapShown: the dot whose card a finger has already opened

@@ -2,19 +2,14 @@ import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
-export const lenses = ['software', 'ai', 'ml', 'cloud'] as const;
-
 // Every collection is a folder in src/content/<name>. Entries with a long-form body are .mdx files; data-only
-// entries are .yaml files. Both are written by the local admin (see keystatic.config.tsx) and are still plain text,
-// so they can also be edited by hand. Date-like fields are plain strings so a "TODO" placeholder is valid.
+// entries are .yaml files. Date-like fields are plain strings so a "TODO" placeholder is valid. Leave an optional field out to leave it unset.
 const entries = (name: string) => glob({ pattern: '**/*.{md,mdx,yaml}', base: `./src/content/${name}` });
 const collection = <T extends z.ZodRawShape>(name: string, shape: T) =>
   defineCollection({ loader: entries(name), schema: z.object(shape) });
 
-// The admin may leave an empty optional field as "" or null. Treat that as "not set" rather than failing the build.
-const blank = (v: unknown) => (v === '' || v === null ? undefined : v);
-const optUrl = z.preprocess(blank, z.url().optional());
-const optStr = z.preprocess(blank, z.string().optional());
+const optUrl = z.url().optional();
+const optStr = z.string().optional();
 
 const placeholder = z.boolean().default(false); // true = content is a TODO
 
@@ -22,7 +17,6 @@ const projects = collection('projects', {
   title: z.string(),
   summary: z.string(), // one line
   metric: z.object({ value: z.string(), label: z.string() }), // one key metric
-  lenses: z.array(z.enum(lenses)).min(1),
   featured: z.boolean().default(false),
   order: z.number().default(100),
   link: optUrl, // where a click goes: live site, App Store, Play Store... Without it, the case study page opens.
@@ -33,7 +27,7 @@ const projects = collection('projects', {
   role: z.string(),
   stack: z.array(z.string()).max(8), // previews show the first 5
   links: z.object({ demo: optUrl, repo: optUrl }).default({}),
-  status: z.preprocess(blank, z.enum(['Shipped', 'In progress', 'Concept', 'Archived']).optional()), // shown on the card
+  status: z.enum(['Shipped', 'In progress', 'Concept', 'Archived']).optional(), // shown on the card
   category: optStr, // e.g. "Web app", "Mobile app", "Machine learning"
   // Interactive architecture diagram (optional). Each part: its name, what it is responsible for, and what it talks to.
   architecture: z.array(z.object({
@@ -59,7 +53,7 @@ const lab = defineCollection({
     coverAlt: z.string().default(''),
     demo: optUrl,
     repo: optUrl,
-    experiment: z.preprocess(blank, z.enum(['goo']).optional()), // a built-in live demo that runs inside the Lab page
+    experiment: z.enum(['goo']).optional(), // a built-in live demo that runs inside the Lab page
     order: z.number().default(100),
     placeholder,
   }),
@@ -106,23 +100,6 @@ const organizations = defineCollection({
   }),
 });
 
-const events = collection('events', {
-  name: z.string(),
-  date: z.string(),
-  role: z.string(), // organizer, speaker, mentor...
-  link: optUrl, // slides or photos
-  order: z.number().default(100),
-  placeholder,
-});
-
-const testimonials = collection('testimonials', {
-  quote: z.string(),
-  author: z.string(),
-  role: z.string(),
-  order: z.number().default(100),
-  placeholder,
-});
-
 const experience = collection('experience', {
   title: z.string(),
   org: z.string(),
@@ -138,7 +115,7 @@ const skills = collection('skills', {
   items: z.array(z.object({
     name: z.string(),
     projects: z.array(z.string()).default([]),
-    status: z.preprocess(blank, z.enum(['using', 'learning']).optional()), // "learning" is labelled on the Stack page
+    status: z.enum(['using', 'learning']).optional(), // "learning" is labelled on the Stack page
     note: optStr, // one line on how you use it (shown when the technology is selected)
   })),
   order: z.number().default(100),
@@ -151,12 +128,7 @@ const interests = defineCollection({
   loader: entries('interests'),
   schema: ({ image }) => z.object({
     title: z.string(),
-    line: z.string(), // one short, specific sentence
     photos: z.array(z.object({ src: image(), alt: z.string() })).max(3).default([]),
-    stats: z.array(z.object({ value: z.number(), unit: optStr, label: z.string() })).max(2).default([]),
-    visual: z.enum(['elevation', 'rally', 'none']).default('none'),
-    elevation: z.array(z.number()).min(2).optional(), // elevation profile, left to right
-    score: optStr, // memorable match score, e.g. "21–19" (shown as flip digits)
     order: z.number().default(100),
     placeholder,
   }),
@@ -177,4 +149,4 @@ const communities = defineCollection({
   }),
 });
 
-export const collections = { communities, interests, projects, lab, posts, certifications, organizations, events, testimonials, experience, skills };
+export const collections = { communities, interests, projects, lab, posts, certifications, organizations, experience, skills };
