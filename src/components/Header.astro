@@ -7,9 +7,9 @@ const path = Astro.url.pathname;
 const isActive = (href: string) => path === href || path.startsWith(href + '/');
 ---
 <!-- Desktop: fixed left sidebar. It persists between pages, so the liquid can flow from one item to the next. -->
-<aside transition:persist="sidebar" class="hidden md:flex fixed inset-y-0 left-0 z-40 w-48 flex-col justify-between border-r border-divider px-5 py-6">
+<aside transition:persist="sidebar" class="hidden md:flex fixed inset-y-0 left-0 z-40 w-48 flex-col justify-between gap-6 overflow-y-auto overscroll-contain border-r border-divider px-5 py-6">
   <div>
-    <a href="/" class="block font-mono text-small font-normal lowercase tracking-tight text-text no-underline">{profile.name}</a>
+    <a href="/" class="block -my-2.5 py-2.5 font-mono text-small font-normal lowercase tracking-tight text-text no-underline">{profile.name}</a>
 
     <nav aria-label="Primary" data-primary-nav class="relative mt-8 flex flex-col -mx-3">
       {nav.map((n) => (

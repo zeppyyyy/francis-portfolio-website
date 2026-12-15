@@ -7,7 +7,9 @@ import { profile } from '../data/profile';
 const { title, description = `${profile.name}, ${profile.title.toLowerCase()}.`, forceTheme: askedTheme, square } = Astro.props as { title?: string; description?: string; forceTheme?: 'dark' | 'light'; square?: boolean };
 // Every page except the landing page is always dark (black). The landing page follows the visitor's own light or dark choice.
 const forceTheme = askedTheme ?? (Astro.url.pathname === '/' ? undefined : 'dark');
-const fullTitle = title ? `${title} · ${profile.name}` : `${profile.name} · ${profile.title}`;
+// The browser tab always reads just the name. A page's own title is used for link previews (og:title).
+const tabTitle = profile.name;
+const previewTitle = title ? `${title} · ${profile.name}` : tabTitle;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 <!doctype html>
@@ -15,11 +17,15 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{fullTitle}</title>
+    {forceTheme
+      ? <meta name="theme-color" content={forceTheme === 'dark' ? '#0d0d0d' : '#ffffff'} />
+      : <><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" /><meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)" /></>}
+    <title>{tabTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta property="og:title" content={fullTitle} />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:title" content={previewTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
@@ -35,9 +41,14 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         }
         var root = document.documentElement;
         root.dataset.theme = root.dataset.forceTheme || saved();
+        // Things that fade in as they appear (data-reveal) start hidden from the first paint, so they fade IN instead of showing, blinking out and fading back.
+        // If the script that reveals them never runs, they are shown again after a few seconds, so nothing can stay hidden.
+        var reveals = !matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window;
+        if (reveals) { root.classList.add('js-reveal'); setTimeout(function () { if (!window.__revealReady) root.classList.remove('js-reveal'); }, 4000); }
         document.addEventListener('astro:before-swap', function (e) {
           var next = e.newDocument.documentElement;
           next.dataset.theme = next.dataset.forceTheme || saved();
+          if (reveals) next.classList.add('js-reveal');
         });
       })();
     </script>
@@ -54,6 +65,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       // Scroll reveal, once per element. Skipped under reduced motion.
       function reveal() {
         if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+        (window as any).__revealReady = true;
         document.documentElement.classList.add('js-reveal');
         const io = new IntersectionObserver((entries) => {
           entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-visible'); io.unobserve(e.target); } });

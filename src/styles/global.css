@@ -176,6 +176,17 @@ body:not(:has(.intro)) main {
   --text-h1: clamp(1.75rem, 4.1vw, 2.6rem);
   font-size: var(--text-body);
 }
+/* Phones and tablets (touch screens) keep the comfortable sizes; the smaller ones are for desktop. */
+@media (max-width: 1023px) {
+  body:not(:has(.intro)) main {
+    --text-caption: 0.75rem;
+    --text-small: 0.875rem;
+    --text-body: 1rem;
+    --text-h3: 1.125rem;
+    --text-h2: 1.375rem;
+    --text-h1: clamp(2rem, 9vw, 2.5rem);
+  }
+}
 
 /* Every page heading is set like the name on the landing page: a light, tight sans, all lowercase. Unlayered, so it wins over the Tailwind weight utilities. */
 h1 { font-family: var(--font-sans); text-transform: lowercase; font-weight: 400; letter-spacing: -0.035em; line-height: 1.05; }

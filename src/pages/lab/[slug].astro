@@ -14,7 +14,7 @@ const { Content } = await render(item);
 ---
 <Base title={name} description={why} forceTheme="dark" square>
   <article class="container-page pt-12 md:pt-20 pb-24">
-    <a href="/lab" class="text-small text-muted hover:text-text no-underline min-h-11 inline-flex items-center">← Lab</a>
+    <a href="/lab" class="text-small text-muted hover:text-text no-underline min-h-11 min-w-11 inline-flex items-center">← Lab</a>
 
     <header class="mt-6 prose-width">
       <h1 class:list={['text-h1 font-bold tracking-tight leading-tight', placeholder && 'todo']}>{name}</h1>
@@ -34,11 +34,11 @@ const { Content } = await render(item);
       </div>
       <div>
         <dt class="text-caption text-muted">Demo</dt>
-        <dd class="mt-1">{demo ? <a class="link" href={demo} target="_blank" rel="noopener">Open demo ↗</a> : experiment ? 'On this page' : placeholder ? <span class="todo">TODO</span> : <span class="text-muted">None</span>}</dd>
+        <dd class="mt-1">{demo ? <a class="link inline-flex min-h-11 items-center" href={demo} target="_blank" rel="noopener">Open demo ↗</a> : experiment ? 'On this page' : placeholder ? <span class="todo">TODO</span> : <span class="text-muted">None</span>}</dd>
       </div>
       <div>
         <dt class="text-caption text-muted">Repository</dt>
-        <dd class="mt-1">{repo ? <a class="link" href={repo} target="_blank" rel="noopener">View code ↗</a> : placeholder ? <span class="todo">TODO</span> : <span class="text-muted">None</span>}</dd>
+        <dd class="mt-1">{repo ? <a class="link inline-flex min-h-11 items-center" href={repo} target="_blank" rel="noopener">View code ↗</a> : placeholder ? <span class="todo">TODO</span> : <span class="text-muted">None</span>}</dd>
       </div>
     </dl>
 
